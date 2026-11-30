@@ -33,6 +33,7 @@ describe("Portal familiar · progreso, tareas y avisos (RF-07, RF-11)", () => {
   it("si el docente marca la tarea, el portal la muestra como entregada", async () => {
     const peticiones = espiarPeticiones();
     const { usuario, unmount } = renderApp("/estudiantes/5", "docente");
+    await usuario.click(await screen.findByRole("tab", { name: "Rendimiento" }));
     const seccion = await screen.findByRole("region", { name: "Tareas" });
     const casilla = await within(seccion).findByRole("checkbox", { name: "Marcar «Tarea 4 de Matemática» como entregada" });
     expect(within(seccion).queryByRole("checkbox", { name: /Tarea 4 de Comunicación/ })).not.toBeInTheDocument();

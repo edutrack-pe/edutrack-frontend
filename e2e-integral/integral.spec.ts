@@ -232,6 +232,7 @@ test("Escenario 8 · RF-11: tareas del hijo, entrega registrada por el docente y
   await cambiarUsuario(page, correoDocente);
   await expect(page).toHaveURL(/\/dashboard/);
   await page.goto(`/estudiantes/${hijo.id}`);
+  await page.getByRole("tab", { name: "Rendimiento" }).click();
   const casilla = page.getByRole("checkbox", { name: `Marcar «${tarea.titulo}» como entregada` });
   // La casilla refleja el dato guardado: se marca cuando el backend confirma la entrega.
   const guardado = page.waitForResponse((r) => /\/tareas\/\d+\/entrega$/.test(r.url()) && r.request().method() === "PATCH");
