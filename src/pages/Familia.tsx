@@ -7,7 +7,10 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useId, useRef, useState, type FormEvent } from "react";
 import { mensajeError } from "../api/client";
 import { actasApi, calendarioApi, encuestasApi, estudiantesApi } from "../api/endpoints";
+import type { EstadoActa } from "../api/types";
 import { Cargando, ErrorApi, Titulo } from "../components/comunes";
+
+const MENSAJE_ACUERDOS = "Complete la descripción de los acuerdos antes de guardar";
 
 function Escala({ label, value, onChange, opciones }: {
   label: string; value: number; onChange: (v: number) => void; opciones: [number, string][];
@@ -122,6 +125,10 @@ export function Actas() {
       qc.invalidateQueries({ queryKey: ["actas", estudianteId] });
     },
   });
+  const cambiarEstado = useMutation({
+    mutationFn: ({ id, estado }: { id: number; estado: EstadoActa }) => actasApi.cambiarEstado(id, estado),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["actas", estudianteId] }),
+  });
   const guardar = () => {
     if (!acuerdosValidos) {
       setRevisarAcuerdos(true);
@@ -133,7 +140,9 @@ export function Actas() {
 
   return (
     <>
-      <Titulo antetitulo="Tutoría" subtitulo="Registra los acuerdos de las reuniones con los padres de familia.">Actas de tutoría</Titulo>
+      <Titulo antetitulo="Tutoría" subtitulo="Registra los acuerdos de las reuniones con los padres de familia y su seguimiento.">
+        Atención a Padres
+      </Titulo>
       <Stack spacing={2} sx={{ maxWidth: 800 }}>
         <FormControl>
           <InputLabel id="acta-estudiante-etiqueta">Estudiante</InputLabel>
@@ -148,7 +157,7 @@ export function Actas() {
                 <Stack spacing={2}>
                   <Typography variant="h6">Nueva acta</Typography>
                   <TextField label="Acuerdos" multiline minRows={3} value={acuerdos} required inputRef={campoAcuerdos}
-                    error={errorAcuerdos} helperText={errorAcuerdos ? "Escribe al menos 3 caracteres con el acuerdo de la reunión" : "Qué se acordó en la reunión"}
+                    error={errorAcuerdos} helperText={errorAcuerdos ? MENSAJE_ACUERDOS : "Qué se acordó en la reunión"}
                     onBlur={() => acuerdos && setRevisarAcuerdos(true)} onChange={(e) => setAcuerdos(e.target.value)} />
                   <TextField label="Compromisos del apoderado" multiline minRows={2} value={compromisos} onChange={(e) => setCompromisos(e.target.value)} />
                   <Button variant="contained" disabled={crear.isPending} onClick={guardar} sx={{ alignSelf: { sm: "flex-start" } }}>
@@ -160,13 +169,26 @@ export function Actas() {
               </CardContent>
             </Card>
             <Card>
-              <List>
-                {actas.data?.length ? actas.data.map((a) => (
-                  <ListItem key={a.id} divider>
-                    <ListItemText primary={a.acuerdos} secondary={`${new Date(`${a.fecha}T00:00:00`).toLocaleDateString("es-PE", { day: "numeric", month: "long", year: "numeric" })}${a.compromisos ? ` · Compromisos: ${a.compromisos}` : ""}`}
-                      primaryTypographyProps={{ fontWeight: 700 }} />
-                  </ListItem>
-                )) : <ListItem><ListItemText secondary="Sin actas registradas." /></ListItem>}
+              {cambiarEstado.isError && <Alert severity="error" sx={{ m: 2 }}>{mensajeError(cambiarEstado.error)}</Alert>}
+              <List aria-label="Historial de actas">
+                {actas.data?.length ? actas.data.map((a) => {
+                  const cumplido = a.estado === "Cumplido";
+                  return (
+                    <ListItem key={a.id} divider sx={{ flexWrap: "wrap", gap: 1.5, alignItems: "flex-start" }}>
+                      <ListItemText sx={{ flex: "1 1 260px", m: 0 }} primary={a.acuerdos}
+                        secondary={`${new Date(`${a.fecha}T00:00:00`).toLocaleDateString("es-PE", { day: "numeric", month: "long", year: "numeric" })}${a.compromisos ? ` · Compromisos: ${a.compromisos}` : ""}`}
+                        primaryTypographyProps={{ fontWeight: 700 }} />
+                      <Stack direction="row" spacing={1} alignItems="center">
+                        <Chip size="small" label={a.estado} color={cumplido ? "success" : "default"} variant={cumplido ? "filled" : "outlined"} />
+                        <Button size="small" disabled={cambiarEstado.isPending}
+                          onClick={() => cambiarEstado.mutate({ id: a.id, estado: cumplido ? "En Seguimiento" : "Cumplido" })}
+                          aria-label={cumplido ? `Reabrir el seguimiento del acta del ${a.fecha}` : `Marcar como cumplida el acta del ${a.fecha}`}>
+                          {cumplido ? "Reabrir" : "Marcar cumplido"}
+                        </Button>
+                      </Stack>
+                    </ListItem>
+                  );
+                }) : <ListItem><ListItemText secondary="Sin actas registradas." /></ListItem>}
               </List>
             </Card>
           </>

@@ -89,12 +89,17 @@ export function Titulo({ children, subtitulo, antetitulo, accion }: {
   );
 }
 
-export function Vacio({ icono, titulo, texto, accion }: { icono: ReactNode; titulo: string; texto?: string; accion?: ReactNode }) {
+export function Vacio({ icono, titulo, texto, accion, componente = "h6", compacto = false }: {
+  icono: ReactNode; titulo: string; texto?: string; accion?: ReactNode;
+  /** Etiqueta del título: dentro de una sección con h2 conviene "h3" o "p" para respetar el orden de encabezados. */
+  componente?: "h2" | "h3" | "h6" | "p";
+  compacto?: boolean;
+}) {
   return (
-    <Box sx={{ textAlign: "center", py: 6, px: 2, color: "text.secondary" }}>
+    <Box sx={{ textAlign: "center", py: compacto ? 3 : 6, px: 2, color: "text.secondary" }}>
       <Box aria-hidden sx={{ width: 56, height: 56, mx: "auto", mb: 1.5, borderRadius: RADIO.lg, display: "grid", placeItems: "center",
         bgcolor: MARCA.pizarraTenue, color: MARCA.pizarra, "& svg": { fontSize: 28 } }}>{icono}</Box>
-      <Typography variant="h6" color="text.primary">{titulo}</Typography>
+      <Typography variant="h6" component={componente} color="text.primary">{titulo}</Typography>
       {texto && <Typography variant="body2" sx={{ mt: 0.5, maxWidth: "48ch", mx: "auto" }}>{texto}</Typography>}
       {accion && <Box sx={{ mt: 2 }}>{accion}</Box>}
     </Box>

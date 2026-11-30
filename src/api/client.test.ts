@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 import { cortarRed, espiarPeticiones, responderError } from "../test/msw";
 import { iniciarSesion } from "../test/utils";
 import { mensajeError, TOKEN_KEY } from "./client";
-import { alertasApi, aulasApi, authApi, encuestasApi, estudiantesApi, ingestaApi, riesgoApi } from "./endpoints";
+import { alertasApi, aulasApi, authApi, encuestasApi, estudiantesApi, ingestaApi, nombrePdf, riesgoApi } from "./endpoints";
 
 const errorHttp = (status: number | null, data?: unknown) => {
   const config = { url: "/x", headers: new AxiosHeaders() } as InternalAxiosRequestConfig;
@@ -106,24 +106,23 @@ describe("cliente HTTP contra la API (MSW)", () => {
     expect(ingestaApi.plantillaUrl("notas")).toBe("http://api.test/api/ingesta/plantilla?tipo=notas");
   });
 
-  it("descarga el PDF del aula como archivo", async () => {
+  it("obtiene el PDF del aula para la vista previa, con el nombre del reporte bimestral (RF-09)", async () => {
     iniciarSesion("director");
     const crearUrl = vi.fn(() => "blob:reporte");
-    const revocar = vi.fn();
-    Object.assign(URL, { createObjectURL: crearUrl, revokeObjectURL: revocar });
-    const clic = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(function (this: HTMLAnchorElement) {
-      expect(this.download).toBe("reporte-3° A.pdf");
-      expect(this.href).toBe("blob:reporte");
-    });
-    await riesgoApi.descargarPdf(1, "3° A");
+    Object.assign(URL, { createObjectURL: crearUrl, revokeObjectURL: vi.fn() });
+    const anio = new Date().getFullYear();
+    expect(await riesgoApi.obtenerPdf(1, "3° A")).toEqual({ url: "blob:reporte", nombre: `reporte_bimestral_${anio}_3_a.pdf` });
     expect(crearUrl).toHaveBeenCalledWith(expect.any(Blob));
-    expect(clic).toHaveBeenCalledOnce();
-    expect(revocar).toHaveBeenCalledWith("blob:reporte");
     expect(window.alert).not.toHaveBeenCalled();
   });
 
-  it("no descarga el PDF si el rol no tiene permiso", async () => {
+  it("arma el mismo nombre de archivo que el backend", () => {
+    expect(nombrePdf("3° A", 2026)).toBe("reporte_bimestral_2026_3_a.pdf");
+    expect(nombrePdf("5.° Sección B", 2027)).toBe("reporte_bimestral_2027_5_secci_n_b.pdf");
+  });
+
+  it("no obtiene el PDF si el rol no tiene permiso", async () => {
     iniciarSesion("docente");
-    await expect(riesgoApi.descargarPdf(1, "3° A")).rejects.toMatchObject({ response: { status: 403 } });
+    await expect(riesgoApi.obtenerPdf(1, "3° A")).rejects.toMatchObject({ response: { status: 403 } });
   });
 });
