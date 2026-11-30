@@ -1,7 +1,7 @@
 import ArrowBackIcon from "@mui/icons-material/ArrowBackRounded";
 import EditIcon from "@mui/icons-material/EditOutlined";
 import LightbulbIcon from "@mui/icons-material/LightbulbOutlined";
-import { Alert, Avatar, Box, Button, Chip, LinearProgress, Stack, Typography } from "@mui/material";
+import { Alert, Avatar, Box, Button, Chip, LinearProgress, Snackbar, Stack, Typography } from "@mui/material";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
@@ -11,10 +11,13 @@ import { useAuth } from "../auth/AuthContext";
 import { Cargando, ErrorApi, MedidorRiesgo, NOMBRE_FACTOR, SemaforoChip } from "../components/comunes";
 import { FormularioEstudiante, PUEDEN_EDITAR } from "../components/FormularioEstudiante";
 import { FilaMetricas, Metrica, Superficie } from "../components/Superficie";
+import { ListaTareas } from "../components/Tareas";
 import { ESPACIO, iniciales, MARCA, RADIO, SEMAFORO } from "../theme";
 
 const CONDUCTA: Record<number, string> = { 1: "Buena", 2: "Regular", 3: "Por mejorar" };
 const nivelNota = (v: number): Riesgo => (v < 11 ? "rojo" : v < 14 ? "amarillo" : "verde");
+const ASISTENCIA_PERFECTA = "Asistencia perfecta: 100% de asistencia registrada";
+const FICHA_ACTUALIZADA = "Ficha actualizada correctamente";
 
 /** Contenido de la ficha; lo reutiliza el portal de padres. */
 export function DetalleFicha({ ficha, paraPadres = false }: { ficha: Ficha; paraPadres?: boolean }) {
@@ -25,6 +28,8 @@ export function DetalleFicha({ ficha, paraPadres = false }: { ficha: Ficha; para
   const asistencia = ficha.asistencia_pct != null ? Math.round(ficha.asistencia_pct) : null;
   const conducta = ficha.conducta.at(-1);
   const tareas = ficha.tareas_entregadas_pct != null ? Math.round(ficha.tareas_entregadas_pct * 100) : null;
+  const asistenciaPerfecta = ficha.asistencias_total > 0 && ficha.inasistencias === 0;
+  const comentarios = ficha.conducta.filter((c) => c.observacion?.trim());
   const e = ficha.estudiante;
 
   return (
@@ -78,6 +83,9 @@ export function DetalleFicha({ ficha, paraPadres = false }: { ficha: Ficha; para
         </Box>
 
         <Box sx={{ mt: { xs: 3, md: 4 }, pt: { xs: 2.5, md: 3 }, borderTop: `1px solid ${MARCA.linea}` }}>
+          {asistenciaPerfecta && (
+            <Alert severity="success" sx={{ mb: 2.5 }}>{ASISTENCIA_PERFECTA}</Alert>
+          )}
           <FilaMetricas columnas={conducta ? 4 : 3}>
             <Metrica etiqueta="Promedio" valor={promedio != null ? promedio.toFixed(1) : "–"} detalle="Escala vigesimal (0 a 20)"
               estado={promedio != null && promedio < 11 ? "rojo" : null} />
@@ -140,6 +148,21 @@ export function DetalleFicha({ ficha, paraPadres = false }: { ficha: Ficha; para
           </Stack>
         </Superficie>
       </Box>
+
+      <Superficie titulo="Comentarios del tutor" etiquetaId={`comentarios-${e.id}`} detalle="Observaciones registradas cada bimestre">
+        {comentarios.length ? (
+          <Stack component="ul" spacing={1.25} sx={{ listStyle: "none", p: 0, m: 0 }}>
+            {comentarios.map((c) => (
+              <Box component="li" key={c.id} sx={{ p: 1.75, borderRadius: RADIO.md, bgcolor: MARCA.fondo }}>
+                <Typography variant="etiqueta" component="p">Bimestre {c.bimestre}</Typography>
+                <Typography fontSize={14.5} sx={{ mt: 0.25 }}>{c.observacion}</Typography>
+              </Box>
+            ))}
+          </Stack>
+        ) : (
+          <Typography color="text.secondary">Aún no hay comentarios del tutor.</Typography>
+        )}
+      </Superficie>
     </Box>
   );
 }
@@ -149,6 +172,7 @@ export default function FichaEstudiante() {
   const navigate = useNavigate();
   const { sesion } = useAuth();
   const [editando, setEditando] = useState(false);
+  const [guardado, setGuardado] = useState(false);
   const { data, isLoading, error, refetch } = useQuery({ queryKey: ["ficha", id], queryFn: () => estudiantesApi.ficha(Number(id)) });
 
   if (isLoading) return <Cargando />;
@@ -163,9 +187,17 @@ export default function FichaEstudiante() {
         )}
       </Stack>
       {editando && sesion && (
-        <FormularioEstudiante abierto rol={sesion.rol} estudiante={data.estudiante} onCerrar={() => setEditando(false)} />
+        <FormularioEstudiante abierto rol={sesion.rol} estudiante={data.estudiante} onCerrar={() => setEditando(false)}
+          onGuardado={() => setGuardado(true)} />
       )}
-      <DetalleFicha ficha={data} />
+      <Snackbar open={guardado} autoHideDuration={4000} onClose={() => setGuardado(false)}
+        anchorOrigin={{ vertical: "bottom", horizontal: "center" }} sx={{ bottom: { xs: 96, md: 24 } }}>
+        <Alert role="status" severity="success" variant="filled" onClose={() => setGuardado(false)}>{FICHA_ACTUALIZADA}</Alert>
+      </Snackbar>
+      <Box sx={{ display: "grid", gap: ESPACIO.bloque }}>
+        <DetalleFicha ficha={data} />
+        <ListaTareas estudianteId={data.estudiante.id} aulaId={data.estudiante.aula_id} docente={sesion?.rol === "docente"} />
+      </Box>
     </>
   );
 }

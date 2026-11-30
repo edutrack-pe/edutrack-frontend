@@ -13,12 +13,15 @@ import { Agenda } from "../components/panorama/Agenda";
 import { Diagnostico } from "../components/panorama/Diagnostico";
 import { FiltrosPanorama, SIN_INFORMACION } from "../components/panorama/FiltrosPanorama";
 import { Prioridad } from "../components/panorama/Prioridad";
+import { Rendimiento } from "../components/panorama/Rendimiento";
+import { VistaPdf, type DocumentoPdf } from "../components/VistaPdf";
 import { ESPACIO } from "../theme";
 
 export default function Dashboard() {
   const { sesion } = useAuth();
   const navigate = useNavigate();
   const [filtros, setFiltros] = useState<FiltrosDashboard>({});
+  const [documento, setDocumento] = useState<DocumentoPdf | null>(null);
   const resumen = useQuery({ queryKey: ["dashboard", filtros], queryFn: () => riesgoApi.dashboard(filtros), placeholderData: (previo) => previo });
   const aulas = useQuery({ queryKey: ["aulas"], queryFn: aulasApi.listar });
   const estudiantes = useQuery({ queryKey: ["estudiantes", undefined], queryFn: () => estudiantesApi.listar() });
@@ -41,12 +44,17 @@ export default function Dashboard() {
   const prioridad = lista.filter((e) => e.riesgo === "rojo").sort((a, b) => (b.probabilidad ?? 0) - (a.probabilidad ?? 0));
   const nombreAula = (id: number) => d.aulas.find((a) => a.aula_id === id)?.aula ?? "";
 
-  const pdf = async (aulaId: number, nombre: string) => {
+  const pdf = async (aulaId: number, aula: string) => {
     try {
-      await riesgoApi.descargarPdf(aulaId, nombre);
+      const archivo = await riesgoApi.obtenerPdf(aulaId, aula);
+      if (archivo) setDocumento({ ...archivo, aula });
     } catch (e) {
       alert(mensajeError(e));
     }
+  };
+  const cerrarPdf = () => {
+    if (documento) URL.revokeObjectURL(documento.url);
+    setDocumento(null);
   };
 
   const filtrosUi = filtrable && <FiltrosPanorama aulas={aulas.data!} filtros={filtros} onCambiar={setFiltros} />;
@@ -69,6 +77,7 @@ export default function Dashboard() {
         onCalcular={() => navigate("/prediccion")}
         onVerEstudiantes={() => navigate("/estudiantes")}
         onVerPrioridad={() => document.getElementById("titulo-prioridad")?.scrollIntoView({ behavior: "smooth", block: "start" })} />
+      <VistaPdf doc={documento} onCerrar={cerrarPdf} />
 
       {/* En móvil la lista prioritaria va antes del mapa: es lo que se actúa primero. */}
       <Box sx={{ display: "grid", gap: ESPACIO.bloque, alignItems: "start",
@@ -94,7 +103,10 @@ export default function Dashboard() {
         </Box>
       </Box>
 
-      <Agenda eventos={eventos} />
+      <Box sx={{ display: "grid", gap: ESPACIO.bloque, alignItems: "start", gridTemplateColumns: { xs: "1fr", lg: "minmax(0, 1fr) minmax(0, 1fr)" } }}>
+        <Rendimiento d={d} />
+        <Agenda eventos={eventos} />
+      </Box>
     </Box>
   );
 }

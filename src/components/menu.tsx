@@ -32,7 +32,7 @@ export const MENU: ItemMenu[] = [
   { ruta: "/estudiantes", texto: "Estudiantes", icono: <PeopleIcon />, roles: ["director", "docente", "tutor", "analista"], grupo: "seguimiento" },
   { ruta: "/alertas", texto: "Alertas", icono: <NotificationsIcon />, roles: ["tutor", "director"], grupo: "seguimiento" },
   { ruta: "/encuesta", texto: "Encuesta familiar", icono: <QuizIcon />, roles: ["padre"], grupo: "seguimiento" },
-  { ruta: "/actas", texto: "Actas de tutoría", icono: <DescriptionIcon />, roles: ["tutor"], grupo: "seguimiento" },
+  { ruta: "/actas", texto: "Atención a Padres", icono: <DescriptionIcon />, roles: ["tutor"], grupo: "seguimiento" },
   { ruta: "/calendario", texto: "Calendario", icono: <CalendarMonthIcon />, roles: ["director", "docente", "tutor", "padre", "analista"], grupo: "seguimiento" },
   { ruta: "/carga", texto: "Cargar notas", icono: <UploadFileIcon />, roles: ["docente"], grupo: "gestion" },
   { ruta: "/prediccion", texto: "Calcular riesgo", icono: <AssessmentIcon />, roles: ["analista", "director", "tutor"], grupo: "gestion" },

@@ -14,11 +14,14 @@ test("director: abre la ficha de un estudiante desde el panorama", async ({ page
   await expect(page).toHaveURL(/\/dashboard$/);
 });
 
-test("director: descarga el reporte PDF de un aula", async ({ page, api }) => {
+test("director: previsualiza y descarga el reporte PDF de un aula (RF-09)", async ({ page, api }) => {
   await ingresar(page, "director");
-  const descarga = page.waitForEvent("download");
   await page.getByRole("button", { name: "Reporte PDF de 3° A" }).click();
-  expect((await descarga).suggestedFilename()).toBe("reporte-3° A.pdf");
+  const vista = page.getByRole("dialog", { name: /Reporte bimestral · 3° A/ });
+  await expect(vista).toBeVisible();
+  const descarga = page.waitForEvent("download");
+  await vista.getByRole("button", { name: "Descargar PDF" }).click();
+  expect((await descarga).suggestedFilename()).toBe(`reporte_bimestral_${new Date().getFullYear()}_3_a.pdf`);
   expect(api.peticiones.some((p) => p.ruta === "/reportes/aula/1/pdf")).toBe(true);
 });
 

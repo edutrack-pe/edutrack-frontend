@@ -23,6 +23,12 @@ async function ingresar(page: Page, correo: string, clave = CLAVE) {
   await page.getByRole("button", { name: "Ingresar" }).click();
 }
 
+/** Cierra la sesión guardada en el navegador y entra con otro usuario en la misma página. */
+async function cambiarUsuario(page: Page, correo: string) {
+  await page.evaluate(() => localStorage.clear());
+  await ingresar(page, correo);
+}
+
 async function tokenDe(request: APIRequestContext, correo: string) {
   const r = await request.post(`${API}/auth/login`, { form: { username: correo, password: CLAVE } });
   expect(r.status()).toBe(200);
@@ -199,4 +205,70 @@ test("Escenario 7 · HU07: portal familiar con recomendaciones y aislamiento", a
 
   const padre = await tokenDe(request, "padre@edutrack.pe");
   expect((await request.get(`${API}/estudiantes/${estudianteId}`, { headers: padre })).status()).toBe(403);
+});
+
+test("Escenario 8 · RF-11: tareas del hijo, entrega registrada por el docente y avisos de 8 días", async ({ page, request }) => {
+  const padre = await tokenDe(request, "padre@edutrack.pe");
+  const hijo = (await (await request.get(`${API}/estudiantes`, { headers: padre })).json())[0];
+  const pendientes = await (await request.get(`${API}/tareas?estudiante_id=${hijo.id}&solo_pendientes=true`, { headers: padre })).json();
+  const tarea = pendientes.find((t: { dias_restantes: number }) => t.dias_restantes >= 0);
+  expect(tarea, "el seed crea una tarea próxima por curso").toBeTruthy();
+
+  const director = await tokenDe(request, "director@edutrack.pe");
+  const cursos = await (await request.get(`${API}/cursos?aula_id=${hijo.aula_id}`, { headers: director })).json();
+  const docenteId = cursos.find((c: { id: number }) => c.id === tarea.curso_id).docente_id;
+  let correoDocente = "";
+  for (const correo of ["docente1@edutrack.pe", "docente2@edutrack.pe"]) {
+    const yo = await (await request.get(`${API}/auth/me`, { headers: await tokenDe(request, correo) })).json();
+    if (yo.id === docenteId) correoDocente = correo;
+  }
+
+  await ingresar(page, "padre@edutrack.pe");
+  const avisos = page.getByRole("region", { name: "Avisos de los próximos 8 días" });
+  await expect(avisos).toBeVisible();
+  await expect(avisos.getByText(`Tarea pendiente: «${tarea.titulo}»`, { exact: false })).toBeVisible();
+  await captura(page, "rf11-avisos-apoderado");
+
+  await cambiarUsuario(page, correoDocente);
+  await expect(page).toHaveURL(/\/dashboard/);
+  await page.goto(`/estudiantes/${hijo.id}`);
+  const casilla = page.getByRole("checkbox", { name: `Marcar «${tarea.titulo}» como entregada` });
+  // La casilla refleja el dato guardado: se marca cuando el backend confirma la entrega.
+  const guardado = page.waitForResponse((r) => /\/tareas\/\d+\/entrega$/.test(r.url()) && r.request().method() === "PATCH");
+  await casilla.click();
+  expect((await guardado).status()).toBe(200);
+  // Ya entregada, la tarea pasa a la lista «Entregadas» (plegada por defecto).
+  await page.getByRole("region", { name: "Tareas" }).getByRole("button", { name: "Mostrar" }).click();
+  await expect(casilla).toBeChecked();
+  await captura(page, "rf11-docente-marca-entrega");
+
+  await cambiarUsuario(page, "padre@edutrack.pe");
+  await page.getByRole("tab", { name: "Tareas" }).click();
+  const lista = page.getByRole("region", { name: "Tareas de mi hijo(a)" });
+  await lista.getByRole("button", { name: "Mostrar" }).click();
+  await expect(lista.locator("li", { hasText: tarea.titulo })).toContainText("Entregada");
+  await expect(page.getByText(`Tarea pendiente: «${tarea.titulo}»`, { exact: false })).toHaveCount(0);
+  await captura(page, "rf11-portal-actualizado");
+});
+
+test("Escenario 9 · RF-08, RF-09 y RF-10: mensajes de validación y reporte bimestral", async ({ page, request }) => {
+  const tutor = await tokenDe(request, "tutor1@edutrack.pe");
+  const est = (await (await request.get(`${API}/estudiantes`, { headers: tutor })).json())[0];
+  const acta = await request.post(`${API}/actas`, { headers: tutor, data: { estudiante_id: est.id, fecha: "2026-11-29", acuerdos: "  " } });
+  expect(acta.status()).toBe(422);
+  expect((await acta.json()).detail[0].msg).toBe("Complete la descripción de los acuerdos antes de guardar");
+
+  const analista = await tokenDe(request, "analista@edutrack.pe");
+  const umbral = await request.put(`${API}/config/riesgo`, { headers: analista, data: { umbral_amarillo: 0.4, umbral_rojo: 1.5 } });
+  expect(umbral.status()).toBe(422);
+  expect((await umbral.json()).detail[0].msg).toBe("El umbral debe ser un valor decimal entre 0.0 y 1.0");
+
+  await ingresar(page, "director@edutrack.pe");
+  await page.getByRole("button", { name: `Reporte PDF de ${AULA}` }).click();
+  const vista = page.getByRole("dialog", { name: new RegExp(`Reporte bimestral · ${AULA}`) });
+  await expect(vista).toBeVisible();
+  await captura(page, "rf09-vista-previa-pdf");
+  const descarga = page.waitForEvent("download");
+  await vista.getByRole("button", { name: "Descargar PDF" }).click();
+  expect((await descarga).suggestedFilename()).toBe(`reporte_bimestral_${new Date().getFullYear()}_3_a.pdf`);
 });
