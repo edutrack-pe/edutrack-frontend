@@ -57,7 +57,10 @@ export function useAuth(): AuthState {
   return ctx;
 }
 
-/** Página de inicio según el rol. */
+/** Página de inicio según el rol (RF-01: el director y el docente tienen su propia ruta de panorama). */
 export function inicioPorRol(rol: Rol): string {
-  return rol === "padre" ? "/portal" : "/dashboard";
+  if (rol === "padre") return "/portal";
+  if (rol === "director") return "/dashboard-director";
+  if (rol === "docente") return "/dashboard-docente";
+  return "/dashboard";
 }

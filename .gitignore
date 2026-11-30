@@ -66,8 +66,6 @@ web_modules/
 .yarn-integrity
 
 # dotenv environment variable files
-.env
-.env.*
 !.env.example
 
 # parcel-bundler cache (https://parceljs.org/)
@@ -150,7 +148,6 @@ vite.config.ts.timestamp-*
 
 # EduTrack
 dist/
-.env.local
 !.env.example
 *.tsbuildinfo
 
@@ -163,3 +160,4 @@ test-results/
 blob-report/
 playwright-report-integral/
 test-results-integral/
+config.bat

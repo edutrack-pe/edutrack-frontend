@@ -9,7 +9,7 @@ import { expect, ingresar, irA, pantallaLista, sinDesbordeHorizontal, test } fro
 const RUTAS: Record<Rol, [string, string][]> = {
   director: [["Estudiantes", "/estudiantes"], ["Alertas", "/alertas"], ["Calendario", "/calendario"], ["Calcular riesgo", "/prediccion"]],
   docente: [["Estudiantes", "/estudiantes"], ["Calendario", "/calendario"], ["Cargar notas", "/carga"]],
-  tutor: [["Estudiantes", "/estudiantes"], ["Alertas", "/alertas"], ["Actas de tutoría", "/actas"], ["Calendario", "/calendario"], ["Calcular riesgo", "/prediccion"]],
+  tutor: [["Estudiantes", "/estudiantes"], ["Alertas", "/alertas"], ["Atención a Padres", "/actas"], ["Calendario", "/calendario"], ["Calcular riesgo", "/prediccion"]],
   analista: [["Estudiantes", "/estudiantes"], ["Calendario", "/calendario"], ["Calcular riesgo", "/prediccion"], ["Umbrales de riesgo", "/configuracion"]],
   padre: [["Encuesta familiar", "/encuesta"], ["Calendario", "/calendario"]],
 };

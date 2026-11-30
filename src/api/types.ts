@@ -47,6 +47,13 @@ export interface Estudiante {
   probabilidad: number | null;
 }
 
+export interface Curso {
+  id: number;
+  nombre: string;
+  aula_id: number;
+  docente_id: number | null;
+}
+
 export interface Nota {
   id: number;
   estudiante_id: number;
@@ -112,6 +119,10 @@ export interface Dashboard {
   /** Porcentaje de cada nivel sobre los evaluados (0 a 100). */
   porcentajes: Record<Riesgo, number>;
   aulas: ResumenAula[];
+  /** RF-05 · Tasa de asistencia del conjunto filtrado (0 a 100); `null` si no hay registros. */
+  asistencia_pct?: number | null;
+  /** RF-05 · Histograma: estudiantes por rango de promedio. */
+  distribucion_notas?: { rango: string; estudiantes: number }[];
 }
 
 export interface ResultadoPrediccion {
@@ -150,6 +161,33 @@ export interface Acta {
   fecha: string;
   acuerdos: string;
   compromisos: string | null;
+  estado: EstadoActa;
+}
+
+export type EstadoActa = "En Seguimiento" | "Cumplido";
+
+/** RF-11 · Tarea asignada a un estudiante. */
+export interface Tarea {
+  id: number;
+  estudiante_id: number;
+  curso_id: number;
+  curso: string | null;
+  titulo: string;
+  fecha_entrega: string;
+  entregada: boolean;
+  /** Negativo si la fecha de entrega ya pasó. */
+  dias_restantes: number;
+}
+
+/** RF-11 · Aviso preventivo al apoderado (evaluación o tarea de los próximos 8 días). */
+export interface Aviso {
+  tipo: "evaluacion" | "tarea";
+  estudiante_id: number;
+  estudiante: string;
+  titulo: string;
+  fecha: string;
+  dias_restantes: number;
+  mensaje: string;
 }
 
 export interface Evento {
@@ -164,6 +202,38 @@ export interface Evento {
 export interface ConfigRiesgo {
   umbral_amarillo: number;
   umbral_rojo: number;
+}
+
+/** Ficha del modelo publicado (GET /modelo). Los valores vienen tal cual del entrenamiento. */
+export interface MatrizConfusion { vn: number; fp: number; fn: number; vp: number }
+
+export interface MetricasConUmbral {
+  umbral: number;
+  precision: number;
+  recall: number;
+  f1: number;
+  matriz_confusion: MatrizConfusion;
+}
+
+export interface EvaluacionModelo {
+  datos: { origen: string; filas: number; entrenamiento: number; prueba: number; proporcion_en_riesgo: number };
+  validacion_cruzada: { folds: number; f1_media: number; f1_desviacion: number; auc_media: number };
+  prueba: MetricasConUmbral & { auc_roc: number };
+  sensibilidad_umbral: MetricasConUmbral[];
+  importancia_variables: { variable: string; importancia: number }[];
+  variables_descartadas_vif: string[];
+  vif_maximo: number | null;
+  mejores_hiperparametros: Record<string, number | string | null>;
+  metas: { f1_minimo: number; auc_minimo_exclusivo: number };
+  cumple_rnf02: boolean;
+}
+
+export interface FichaModelo {
+  version: string;
+  fecha_entrenamiento: string | null;
+  variables: string[];
+  umbral_decision: number | null;
+  evaluacion: EvaluacionModelo | null;
 }
 
 export interface Encuesta {
