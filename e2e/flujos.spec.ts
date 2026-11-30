@@ -11,14 +11,17 @@ test("director: abre la ficha de un estudiante desde el panorama", async ({ page
   await expect(page.getByRole("heading", { level: 1 })).toContainText(nombre.split(" ")[0]);
   await expect(page.getByText("Factores que más influyen")).toBeVisible();
   await page.getByRole("button", { name: "Volver" }).click();
-  await expect(page).toHaveURL(/\/dashboard$/);
+  await expect(page).toHaveURL(/\/dashboard-director$/);
 });
 
-test("director: descarga el reporte PDF de un aula", async ({ page, api }) => {
+test("director: previsualiza y descarga el reporte PDF de un aula (RF-09)", async ({ page, api }) => {
   await ingresar(page, "director");
-  const descarga = page.waitForEvent("download");
   await page.getByRole("button", { name: "Reporte PDF de 3° A" }).click();
-  expect((await descarga).suggestedFilename()).toBe("reporte-3° A.pdf");
+  const vista = page.getByRole("dialog", { name: /Reporte bimestral · 3° A/ });
+  await expect(vista).toBeVisible();
+  const descarga = page.waitForEvent("download");
+  await vista.getByRole("button", { name: "Descargar PDF" }).click();
+  expect((await descarga).suggestedFilename()).toBe(`reporte_bimestral_${new Date().getFullYear()}_3_a.pdf`);
   expect(api.peticiones.some((p) => p.ruta === "/reportes/aula/1/pdf")).toBe(true);
 });
 
@@ -85,10 +88,24 @@ test.describe("rutas sin permiso", () => {
     await expect(page.getByRole("heading", { level: 1, name: "Seguimiento de mi hijo(a)" })).toBeVisible();
   });
 
+  test("RF-01: el docente que abre /dashboard-director vuelve a /dashboard-docente", async ({ page }) => {
+    await ingresar(page, "docente");
+    await page.goto("/dashboard-director");
+    await expect(page).toHaveURL(/\/dashboard-docente$/);
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  });
+
+  test("RF-01: el director que abre /dashboard-docente vuelve a /dashboard-director", async ({ page }) => {
+    await ingresar(page, "director");
+    await page.goto("/dashboard-docente");
+    await expect(page).toHaveURL(/\/dashboard-director$/);
+    await expect(page.getByRole("region", { name: "Atención prioritaria" })).toBeVisible();
+  });
+
   test("el docente que abre /configuracion vuelve al panorama", async ({ page }) => {
     await ingresar(page, "docente");
     await page.goto("/configuracion");
-    await expect(page).toHaveURL(/\/dashboard$/);
+    await expect(page).toHaveURL(/\/dashboard-docente$/);
   });
 
   test("el tutor que abre /carga vuelve al panorama", async ({ page }) => {

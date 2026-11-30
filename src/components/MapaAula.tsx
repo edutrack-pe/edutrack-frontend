@@ -6,8 +6,10 @@
 import PictureAsPdfIcon from "@mui/icons-material/PictureAsPdfOutlined";
 import { Box, ButtonBase, IconButton, Tooltip, Typography } from "@mui/material";
 import { keyframes } from "@mui/system";
+import { useId } from "react";
+import { MENSAJE_PDF_SIN_DATOS } from "../api/endpoints";
 import type { Estudiante, Riesgo } from "../api/types";
-import { FUENTE_TITULO, MARCA, MOVIMIENTO, RADIO, SEMAFORO, SOMBRA, TACTIL, TACTO_GRUESO } from "../theme";
+import { FUENTE_TITULO, MARCA, MOVIMIENTO, OCULTO_VISUAL, RADIO, SEMAFORO, SOMBRA, TACTIL, TACTO_GRUESO } from "../theme";
 
 const aparecer = keyframes`from { opacity: 0; transform: scale(.85); } to { opacity: 1; transform: none; }`;
 
@@ -28,6 +30,8 @@ export function MapaAula({ nombre, estudiantes, onSeleccionar, onPdf, retraso = 
   retraso?: number;
 }) {
   const conteo = (r: Riesgo | null) => estudiantes.filter((e) => e.riesgo === r).length;
+  const sinDatos = estudiantes.length === 0;
+  const idSinDatos = useId();
 
   return (
     <Box component="section" aria-label={`Aula ${nombre}`}
@@ -41,10 +45,16 @@ export function MapaAula({ nombre, estudiantes, onSeleccionar, onPdf, retraso = 
         <Box sx={{ display: "flex", alignItems: "center", gap: 0.5 }}>
           <Typography fontSize={13} color={MARCA.tizaApagada}>{estudiantes.length} estudiantes</Typography>
           {onPdf && (
-            <Tooltip title={`Descargar reporte PDF de ${nombre}`}>
-              <IconButton size="small" onClick={onPdf} sx={{ color: MARCA.tizaTexto, "&:hover": { bgcolor: MARCA.pizarraClara } }} aria-label={`Reporte PDF de ${nombre}`}>
-                <PictureAsPdfIcon fontSize="small" />
-              </IconButton>
+            <Tooltip title={sinDatos ? MENSAJE_PDF_SIN_DATOS : `Ver reporte PDF de ${nombre}`}>
+              {/* El span permite mostrar el motivo aunque el botón esté deshabilitado. */}
+              <span>
+                <IconButton size="small" onClick={onPdf} disabled={sinDatos}
+                  sx={{ color: MARCA.tizaTexto, "&:hover": { bgcolor: MARCA.pizarraClara }, "&.Mui-disabled": { color: MARCA.tizaApagada } }}
+                  aria-label={`Reporte PDF de ${nombre}`} aria-describedby={sinDatos ? idSinDatos : undefined}>
+                  <PictureAsPdfIcon fontSize="small" />
+                </IconButton>
+                {sinDatos && <Box component="span" id={idSinDatos} sx={OCULTO_VISUAL}>{MENSAJE_PDF_SIN_DATOS}</Box>}
+              </span>
             </Tooltip>
           )}
         </Box>

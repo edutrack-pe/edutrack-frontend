@@ -6,6 +6,12 @@ import { reiniciarBackend, server } from "./msw";
 // jsdom no implementa estas APIs del navegador que usa la interfaz.
 Element.prototype.scrollIntoView = vi.fn();
 window.scrollTo = vi.fn() as unknown as typeof window.scrollTo;
+// ResponsiveContainer de recharts lo necesita; en jsdom basta con un observador que no hace nada.
+globalThis.ResizeObserver ??= class {
+  observe() {}
+  unobserve() {}
+  disconnect() {}
+} as unknown as typeof ResizeObserver;
 
 /** Simula el ancho de pantalla para `useMediaQuery` (escritorio por defecto). */
 export function simularPantalla(ancho: number) {

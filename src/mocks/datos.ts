@@ -7,8 +7,8 @@
  * - los permisos por rol y los mensajes de error copian los de `edutrack-backend` (401, 403, 404, 422).
  */
 import type {
-  Acta, Alerta, Apoderado, Aula, ConfigRiesgo, Dashboard, Estudiante, EstudianteDatos, EstudianteNuevo, Evento, Ficha,
-  Nota, Prediccion, Riesgo, Rol,
+  Acta, Alerta, Apoderado, Aula, Aviso, ConfigRiesgo, Curso, Dashboard, EstadoActa, Estudiante, EstudianteDatos, EstudianteNuevo, Evento,
+  Ficha, FichaModelo, Nota, Prediccion, Riesgo, Rol, Tarea,
 } from "../api/types";
 
 export interface PeticionDemo {
@@ -35,6 +35,47 @@ export const NOMBRES_DEMO: Record<Rol, string> = {
 };
 export const PDF_DEMO = "%PDF-1.4 demo";
 export const MODELO_DEMO = "rf-demo";
+
+const matriz = (vn: number, fp: number, fn: number, vp: number) => ({ vn, fp, fn, vp });
+
+/**
+ * Ficha del modelo publicado, copiada sin cambios de edutrack-ml/ml-service/reports/metricas.json
+ * (rf-20261127-7734085c). En la demo las predicciones son simuladas; estas métricas son las del modelo real.
+ */
+export const FICHA_MODELO: FichaModelo = {
+  version: "rf-20261127-7734085c",
+  fecha_entrenamiento: "2026-11-27T00:53:48+00:00",
+  variables: ["promedio", "inasistencias", "conducta", "horas_estudio", "nivel_edu_padres", "acceso_tecnologia",
+    "tiempo_disponible_padres", "comunicacion_familiar", "cursos_desaprobados", "tareas_entregadas_pct"],
+  umbral_decision: 0.49,
+  evaluacion: {
+    datos: { origen: "sintético (pipeline/dataset.py, semilla 42)", filas: 10000, entrenamiento: 8000, prueba: 2000, proporcion_en_riesgo: 0.2853 },
+    validacion_cruzada: { folds: 5, f1_media: 0.7482, f1_desviacion: 0.0193, auc_media: 0.9124 },
+    prueba: { umbral: 0.49, precision: 0.7359, recall: 0.7758, f1: 0.7553, matriz_confusion: matriz(1270, 159, 128, 443), auc_roc: 0.9229 },
+    sensibilidad_umbral: [
+      { umbral: 0.4, precision: 0.6957, recall: 0.8406, f1: 0.7613, matriz_confusion: matriz(1219, 210, 91, 480) },
+      { umbral: 0.5, precision: 0.7436, recall: 0.7671, f1: 0.7552, matriz_confusion: matriz(1278, 151, 133, 438) },
+      { umbral: 0.7, precision: 0.8341, recall: 0.6077, f1: 0.7031, matriz_confusion: matriz(1360, 69, 224, 347) },
+    ],
+    importancia_variables: [
+      { variable: "promedio", importancia: 0.4562 },
+      { variable: "cursos_desaprobados", importancia: 0.2344 },
+      { variable: "horas_estudio", importancia: 0.0634 },
+      { variable: "tareas_entregadas_pct", importancia: 0.0626 },
+      { variable: "inasistencias", importancia: 0.0554 },
+      { variable: "conducta", importancia: 0.0446 },
+      { variable: "comunicacion_familiar", importancia: 0.0283 },
+      { variable: "nivel_edu_padres", importancia: 0.0243 },
+      { variable: "tiempo_disponible_padres", importancia: 0.0178 },
+      { variable: "acceso_tecnologia", importancia: 0.013 },
+    ],
+    variables_descartadas_vif: [],
+    vif_maximo: 1.642,
+    mejores_hiperparametros: { max_depth: null, min_samples_leaf: 5, n_estimators: 400 },
+    metas: { f1_minimo: 0.75, auc_minimo_exclusivo: 0.8 },
+    cumple_rnf02: true,
+  },
+};
 /** Apoderados demo; el usuario `padre@…` es el apoderado del estudiante 5. */
 export const APODERADOS: Apoderado[] = [
   { id: 7, nombre: "Juan Pérez", email: "padre@edutrack.pe" },
@@ -63,6 +104,7 @@ const PERMISOS = {
   alertas: ["tutor", "director"],
   pdf: ["director", "tutor"],
   configLeer: ["analista", "director"],
+  modelo: ["director", "analista"],
   configEscribir: ["analista"],
   ingesta: ["docente"],
   estudianteCrear: ["director", "analista"],
@@ -70,7 +112,37 @@ const PERMISOS = {
   encuesta: ["padre", "analista", "tutor"],
   actasLeer: ["tutor", "director"],
   actasCrear: ["tutor"],
+  tareasMarcar: ["docente"],
+  avisos: ["padre"],
 } satisfies Record<string, Rol[]>;
+
+/** Mensajes de negocio idénticos a los del backend. */
+export const MENSAJES = {
+  fueraDeTutoria: "No tiene permisos para modificar alumnos fuera de su tutoría",
+  umbral: "El umbral debe ser un valor decimal entre 0.0 y 1.0",
+  acuerdos: "Complete la descripción de los acuerdos antes de guardar",
+} as const;
+
+/** En la demo el docente dicta los cursos de índice par (Matemática y Ciencia y Tecnología). */
+const DOCENTE_DEMO = 2;
+const OBSERVACIONES: Record<number, string> = {
+  1: "Participa en clase y cumple los acuerdos del aula.",
+  2: "Puede mejorar la puntualidad en la entrega de trabajos; conversaremos con la familia.",
+};
+
+/** Fecha local `AAAA-MM-DD` a `n` días de hoy. */
+const diaIso = (n: number) => {
+  const d = new Date(Date.now() + n * 86_400_000);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+};
+const diasHasta = (iso: string) => {
+  const [a, m, d] = iso.split("-").map(Number);
+  const hoy = new Date();
+  return Math.round((new Date(a, m - 1, d).getTime() - new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate()).getTime()) / 86_400_000);
+};
+
+/** Sesiones de clase registradas en el bimestre (para la tasa de asistencia). */
+const SESIONES = 22;
 
 const ok = (data: unknown): RespuestaDemo => ({ status: 200, data });
 const error = (status: number, detail: unknown): RespuestaDemo => ({ status, data: { detail } });
@@ -155,8 +227,8 @@ export function crearBackendDemo() {
       id, estudiante_id: e.id, estudiante: `${e.nombres} ${e.apellidos}`, aula: nombreAula(e.aula_id), prediccion_id: e.id,
       riesgo: "rojo", probabilidad: e.probabilidad, factores, leida,
       fecha: new Date(Date.now() - horas * 3_600_000).toISOString(),
-      mensaje: `${e.nombres} ${e.apellidos} (${nombreAula(e.aula_id)}) está en RIESGO ALTO ` +
-        `(${Math.round((e.probabilidad ?? 0) * 100)}%). Factores: ${factores.map(texto).join(", ")}.`,
+      mensaje: `El estudiante ${e.nombres} ${e.apellidos} ha ingresado a nivel de Riesgo Alto. ` +
+        `Aula ${nombreAula(e.aula_id)}, probabilidad ${Math.round((e.probabilidad ?? 0) * 100)}%. Factores: ${factores.map(texto).join(", ")}.`,
     };
   };
   const alertas: Alerta[] = estudiantes.filter((e) => e.riesgo === "rojo").map((e, i) => nuevaAlerta(e, i + 1, i % 3 === 2, i));
@@ -193,8 +265,17 @@ export function crearBackendDemo() {
     const [verde, amarillo, rojo] = (["verde", "amarillo", "rojo"] as const).map((r) => contar(lista, r));
     const evaluados = verde + amarillo + rojo;
     const pct = (n: number) => (evaluados ? Math.round((1000 * n) / evaluados) / 10 : 0);
+    const faltas = lista.reduce((s, e) => s + (perfiles.get(e.id)?.faltas ?? 0), 0);
+    const sesiones = lista.length * SESIONES;
+    const promedios = lista.map((e) => promedioDe(e));
+    const enRango = (lo: number, hi: number) => promedios.filter((p) => p >= lo && p < hi).length;
     return { total_estudiantes: lista.length, evaluados, verde, amarillo, rojo, sin_calcular: contar(lista, null),
-             porcentajes: { verde: pct(verde), amarillo: pct(amarillo), rojo: pct(rojo) }, aulas: porAula };
+             porcentajes: { verde: pct(verde), amarillo: pct(amarillo), rojo: pct(rojo) }, aulas: porAula,
+             asistencia_pct: sesiones ? Math.round((1000 * (sesiones - faltas)) / sesiones) / 10 : null,
+             distribucion_notas: [
+               { rango: "0–10", estudiantes: enRango(0, 10.5) }, { rango: "11–13", estudiantes: enRango(10.5, 13.5) },
+               { rango: "14–16", estudiantes: enRango(13.5, 16.5) }, { rango: "17–20", estudiantes: enRango(16.5, 20.01) },
+             ] };
   };
 
   const prediccion = (e: Estudiante, bimestre = 1): Prediccion | null => e.riesgo ? {
@@ -217,34 +298,77 @@ export function crearBackendDemo() {
     return null;
   };
 
-  const ficha = (e: Estudiante): Ficha => {
+  const notasDe = (e: Estudiante): Nota[] => {
     const p = perfiles.get(e.id)!;
-    const notas: Nota[] = CURSOS.map((curso, i) => ({
+    return CURSOS.map((curso, i) => ({
       id: i + 1, estudiante_id: e.id, curso_id: i + 1, bimestre: 1, curso,
       valor: Math.round(Math.min(20, Math.max(0, p.base + [-1.2, 0.8, -0.4, 1.1][i])) * 10) / 10,
     }));
+  };
+  function promedioDe(e: Estudiante) {
+    const xs = notasDe(e);
+    return xs.reduce((s, n) => s + n.valor, 0) / xs.length;
+  }
+
+  /** RF-11 · Tres tareas vencidas y una próxima por curso; se crean al pedirlas y conservan su estado. */
+  const tareas = new Map<number, Tarea[]>();
+  let siguienteTarea = 1;
+  const tareasDe = (e: Estudiante): Tarea[] => {
+    if (!tareas.has(e.id)) {
+      const p = perfiles.get(e.id)!;
+      const xs: Tarea[] = [];
+      CURSOS.forEach((curso, c) => {
+        [-30, -20, -10, 1 + c].forEach((d, t) => {
+          const vencida = d < 0;
+          xs.push({ id: siguienteTarea++, estudiante_id: e.id, curso_id: c + 1, curso, titulo: `Tarea ${t + 1} de ${curso}`,
+            fecha_entrega: diaIso(d), entregada: vencida && (t + c) % 10 < Math.round(p.tareas * 10), dias_restantes: d });
+        });
+      });
+      tareas.set(e.id, xs);
+    }
+    return tareas.get(e.id)!.map((t) => ({ ...t, dias_restantes: diasHasta(t.fecha_entrega) }));
+  };
+
+  const ficha = (e: Estudiante): Ficha => {
+    const p = perfiles.get(e.id)!;
+    const notas = notasDe(e);
+    const vencidas = tareasDe(e).filter((t) => t.dias_restantes <= 0);
     const pautas = e.riesgo === "verde"
       ? [{ factor: "general", texto: "¡Buen desempeño! Siga acompañando el estudio diario para mantener los logros." }]
       : p.factores.slice(0, e.riesgo === "rojo" ? 3 : 2).map((f) => ({ factor: f, texto: PAUTAS[f] }));
     return {
       estudiante: e, aula: nombreAula(e.aula_id), notas,
-      asistencias_total: 22, inasistencias: p.faltas, asistencia_pct: Math.round((1000 * (22 - p.faltas)) / 22) / 10,
-      conducta: [{ id: e.id, estudiante_id: e.id, bimestre: 1, valor: p.faltas > 4 ? 2 : 1, observacion: null }],
-      tareas_entregadas_pct: Math.round(p.tareas * 100) / 100,
+      asistencias_total: SESIONES, inasistencias: p.faltas, asistencia_pct: Math.round((1000 * (SESIONES - p.faltas)) / SESIONES) / 10,
+      conducta: [{ id: e.id, estudiante_id: e.id, bimestre: 1, valor: p.faltas > 4 ? 2 : 1, observacion: OBSERVACIONES[p.faltas > 4 ? 2 : 1] }],
+      tareas_entregadas_pct: vencidas.length
+        ? Math.round((1000 * vencidas.filter((t) => t.entregada).length) / vencidas.length) / 1000 : null,
       prediccion: prediccion(e),
       pautas,
     };
   };
 
-  const eventos = (): Evento[] => {
-    const dia = (n: number) => {
-      const d = new Date(Date.now() + n * 86_400_000);
-      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-    };
-    return [[2, 0], [5, 1], [7, 2], [12, 3], [18, 0]].map(([d, c], i) => ({
-      id: i + 1, aula_id: 1, curso_id: c + 1, titulo: `Evaluación bimestral de ${CURSOS[c]}`, fecha: dia(d), dias_restantes: d,
+  const eventos = (): Evento[] =>
+    [[2, 0], [5, 1], [7, 2], [12, 3], [18, 0]].map(([d, c], i) => ({
+      id: i + 1, aula_id: 1, curso_id: c + 1, titulo: `Evaluación bimestral de ${CURSOS[c]}`, fecha: diaIso(d), dias_restantes: d,
     }));
-  };
+
+  const cuando = (d: number) => (d === 0 ? "hoy" : d === 1 ? "mañana" : `en ${d} días`);
+  const fechaPe = (iso: string) => iso.split("-").reverse().join("/");
+  /** RF-11 · Avisos de los próximos 8 días para los hijos del apoderado demo. */
+  const avisos = (): Aviso[] => visibles("padre").flatMap((e) => {
+    const nombre = e.nombres.split(" ")[0];
+    const deEventos: Aviso[] = eventos().filter((ev) => ev.aula_id === e.aula_id && (ev.dias_restantes ?? 99) <= 8).map((ev) => ({
+      tipo: "evaluacion", estudiante_id: e.id, estudiante: `${e.nombres} ${e.apellidos}`, titulo: ev.titulo, fecha: ev.fecha,
+      dias_restantes: ev.dias_restantes ?? 0,
+      mensaje: `Aviso preventivo: «${ev.titulo}» de ${nombre} es ${cuando(ev.dias_restantes ?? 0)} (${fechaPe(ev.fecha)}).`,
+    }));
+    const deTareas: Aviso[] = tareasDe(e).filter((t) => !t.entregada && t.dias_restantes >= 0 && t.dias_restantes <= 8).map((t) => ({
+      tipo: "tarea", estudiante_id: e.id, estudiante: `${e.nombres} ${e.apellidos}`, titulo: t.titulo, fecha: t.fecha_entrega,
+      dias_restantes: t.dias_restantes,
+      mensaje: `Tarea pendiente: «${t.titulo}» de ${nombre} vence ${cuando(t.dias_restantes)} (${fechaPe(t.fecha_entrega)}).`,
+    }));
+    return [...deEventos, ...deTareas];
+  }).sort((a, b) => a.fecha.localeCompare(b.fecha) || a.tipo.localeCompare(b.tipo));
 
   function responder({ metodo, ruta, params = {}, cuerpo, autorizacion }: PeticionDemo): RespuestaDemo {
     const m = metodo.toLowerCase();
@@ -297,7 +421,7 @@ export function crearBackendDemo() {
       if (m === "put") {
         const denegado = exigir(PERMISOS.estudianteEditar);
         if (denegado) return denegado;
-        if (!visibles(rol).includes(e)) return error(403, "No tienes acceso a este estudiante");
+        if (!visibles(rol).includes(e)) return error(403, rol === "tutor" ? MENSAJES.fueraDeTutoria : "No tienes acceso a este estudiante");
         const datos = leerJson<EstudianteDatos>(cuerpo);
         if (rol === "tutor" && (Number(datos.aula_id) !== e.aula_id || (datos.apoderado_id ?? null) !== e.apoderado_id)) {
           return error(403, "El tutor solo puede corregir nombres y apellidos");
@@ -368,13 +492,17 @@ export function crearBackendDemo() {
 
     if (ruta.match(/^\/reportes\/aula\/\d+\/pdf$/)) return exigir(PERMISOS.pdf) ?? { status: 200, data: PDF_DEMO, tipo: "pdf" };
 
+    if (ruta === "/modelo") return exigir(PERMISOS.modelo) ?? ok(FICHA_MODELO);
+
     if (ruta === "/config/riesgo") {
       if (m === "put") {
         const denegado = exigir(PERMISOS.configEscribir);
         if (denegado) return denegado;
         const nueva = leerJson<ConfigRiesgo>(cuerpo);
-        if (!(nueva.umbral_amarillo > 0 && nueva.umbral_amarillo < nueva.umbral_rojo && nueva.umbral_rojo < 1)) {
-          return error(422, [{ msg: "El umbral debe ser un valor decimal entre 0.0 y 1.0" }]);
+        const enRango = (v: unknown) => typeof v === "number" && v >= 0 && v <= 1;
+        if (!enRango(nueva.umbral_amarillo) || !enRango(nueva.umbral_rojo)) return error(422, [{ msg: MENSAJES.umbral }]);
+        if (nueva.umbral_amarillo >= nueva.umbral_rojo) {
+          return error(422, [{ msg: "umbral_amarillo debe ser menor que umbral_rojo" }]);
         }
         config = nueva;
         return ok(config);
@@ -406,16 +534,51 @@ export function crearBackendDemo() {
       if (m === "post") {
         const denegado = exigir(PERMISOS.actasCrear);
         if (denegado) return denegado;
-        const datos = leerJson<Omit<Acta, "id" | "tutor_id">>(cuerpo);
-        if (!datos.acuerdos || datos.acuerdos.trim().length < 3) {
-          return error(422, [{ msg: "Complete la descripción de los acuerdos antes de guardar" }]);
-        }
-        const nueva: Acta = { id: actas.length + 1, tutor_id: 3, ...datos };
+        const datos = leerJson<Omit<Acta, "id" | "tutor_id" | "estado">>(cuerpo);
+        if (!datos.acuerdos || limpio(datos.acuerdos).length < 3) return error(422, [{ msg: MENSAJES.acuerdos }]);
+        const nueva: Acta = { id: actas.length + 1, tutor_id: 3, ...datos, acuerdos: limpio(datos.acuerdos), estado: "En Seguimiento" };
         actas.unshift(nueva);
         return { status: 201, data: nueva };
       }
       return exigir(PERMISOS.actasLeer) ?? ok(actas.filter((a) => a.estudiante_id === Number(params.estudiante_id)));
     }
+    const mActa = ruta.match(/^\/actas\/(\d+)\/estado$/);
+    if (mActa && m === "patch") {
+      const denegado = exigir(PERMISOS.actasCrear);
+      if (denegado) return denegado;
+      const acta = actas.find((a) => a.id === Number(mActa[1]));
+      if (!acta) return error(404, "Acta no encontrada");
+      const { estado } = leerJson<{ estado: EstadoActa }>(cuerpo);
+      if (estado !== "En Seguimiento" && estado !== "Cumplido") {
+        return error(422, [{ msg: "Input should be 'En Seguimiento' or 'Cumplido'" }]);
+      }
+      acta.estado = estado;
+      return ok(acta);
+    }
+
+    if (ruta === "/cursos") {
+      const aulaId = Number(params.aula_id ?? 1);
+      const cursos: Curso[] = CURSOS.map((nombre, i) => ({ id: i + 1, nombre, aula_id: aulaId, docente_id: i % 2 === 0 ? DOCENTE_DEMO : 6 }));
+      return ok(rol === "docente" ? cursos.filter((c) => c.docente_id === DOCENTE_DEMO) : cursos);
+    }
+    if (ruta === "/tareas") {
+      const e = estudiantes.find((x) => x.id === Number(params.estudiante_id));
+      if (!e) return error(404, "Estudiante no encontrado");
+      if (!visibles(rol).includes(e)) return error(403, "No tienes acceso a este estudiante");
+      const soloPendientes = params.solo_pendientes === true || params.solo_pendientes === "true";
+      return ok(tareasDe(e).filter((t) => !soloPendientes || !t.entregada));
+    }
+    const mTarea = ruta.match(/^\/tareas\/(\d+)\/entrega$/);
+    if (mTarea && m === "patch") {
+      const denegado = exigir(PERMISOS.tareasMarcar);
+      if (denegado) return denegado;
+      const tarea = [...tareas.values()].flat().find((t) => t.id === Number(mTarea[1]));
+      if (!tarea) return error(404, "Tarea no encontrada");
+      if ((tarea.curso_id - 1) % 2 !== 0) return error(403, "Solo puedes actualizar tareas de tus cursos");
+      tarea.entregada = Boolean(leerJson<{ entregada: boolean }>(cuerpo).entregada);
+      return ok({ ...tarea, dias_restantes: diasHasta(tarea.fecha_entrega) });
+    }
+    if (ruta === "/avisos") return exigir(PERMISOS.avisos) ?? ok(avisos());
 
     if (ruta === "/calendario") {
       const xs = eventos();

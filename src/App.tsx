@@ -10,6 +10,7 @@ import Estudiantes from "./pages/Estudiantes";
 import { Actas, Calendario, Encuesta } from "./pages/Familia";
 import FichaEstudiante from "./pages/FichaEstudiante";
 import Login from "./pages/Login";
+import Modelo from "./pages/Modelo";
 import { Alertas, CargaCSV, ConfigRiesgo, Prediccion } from "./pages/Operaciones";
 import PortalPadre from "./pages/PortalPadre";
 import { theme } from "./theme";
@@ -49,6 +50,13 @@ export function App() {
             <Route path="/estudiantes" element={<Estudiantes />} />
             <Route path="/estudiantes/:id" element={<FichaEstudiante />} />
           </Route>
+          {/* RF-01: ruta propia del panorama del director y del docente. /dashboard sigue vigente para los cuatro roles (enlaces existentes). */}
+          <Route element={<ProtectedRoute roles={["director"]} />}>
+            <Route path="/dashboard-director" element={<Dashboard />} />
+          </Route>
+          <Route element={<ProtectedRoute roles={["docente"]} />}>
+            <Route path="/dashboard-docente" element={<Dashboard />} />
+          </Route>
           <Route element={<ProtectedRoute roles={["padre"]} />}>
             <Route path="/portal" element={<PortalPadre />} />
             <Route path="/encuesta" element={<Encuesta />} />
@@ -64,6 +72,9 @@ export function App() {
           </Route>
           <Route element={<ProtectedRoute roles={["analista", "director", "tutor"]} />}>
             <Route path="/prediccion" element={<Prediccion />} />
+          </Route>
+          <Route element={<ProtectedRoute roles={["director", "analista"]} />}>
+            <Route path="/modelo" element={<Modelo />} />
           </Route>
           <Route element={<ProtectedRoute roles={["analista"]} />}>
             <Route path="/configuracion" element={<ConfigRiesgo />} />
