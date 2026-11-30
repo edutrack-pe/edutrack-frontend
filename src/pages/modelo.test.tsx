@@ -49,7 +49,8 @@ describe("Modelo predictivo", () => {
   it("compara los umbrales (incluido el del modelo) y explica cómo se entrenó", async () => {
     renderApp("/modelo", "director");
     await titular();
-    const filas = within(screen.getByRole("table")).getAllByRole("row").slice(1);
+    const umbrales = screen.getByRole("region", { name: "Cómo cambia según el umbral" });
+    const filas = within(within(umbrales).getByRole("table")).getAllByRole("row").slice(1);
     expect(filas.map((f) => f.textContent)).toEqual([
       expect.stringContaining("0.40Límite bajo / moderado"),
       expect.stringContaining("0.49Decisión del modelo"),
@@ -66,6 +67,43 @@ describe("Modelo predictivo", () => {
     responderCon("get", "/modelo", { ...FICHA_MODELO, evaluacion: null });
     renderApp("/modelo", "director");
     expect(await screen.findByText(/no incluye su evaluación/)).toBeInTheDocument();
+  });
+
+  it("separa las metas de calidad de los resultados medidos", async () => {
+    renderApp("/modelo", "analista");
+    await titular();
+    const metas = screen.getByRole("region", { name: "Metas de calidad frente a resultados medidos" });
+    expect(metas).toHaveTextContent("La meta es el objetivo del requisito RNF-02, no un resultado");
+    const cabecera = within(metas).getAllByRole("columnheader").map((c) => c.textContent);
+    expect(cabecera).toEqual(["Métrica", "Meta (objetivo)", "Resultado medido", "Estado"]);
+    const filas = within(metas).getAllByRole("row").slice(1).map((f) => within(f).getAllByRole("cell").map((c) => c.textContent));
+    expect(filas).toEqual([
+      ["F1", "≥ 0.75 (75 %)", "0.755", "Cumple"],
+      ["AUC‑ROC", "> 0.80", "0.923", "Cumple"],
+    ]);
+    expect(metas).toHaveTextContent("Resultado medido del modelo publicado");
+  });
+
+  it("si F1 no alcanza la meta, el estado lo dice en texto", async () => {
+    const ev = FICHA_MODELO.evaluacion!;
+    responderCon("get", "/modelo", { ...FICHA_MODELO, evaluacion: { ...ev, cumple_rnf02: false, prueba: { ...ev.prueba, f1: 0.74 } } });
+    renderApp("/modelo", "director");
+    const metas = await screen.findByRole("region", { name: "Metas de calidad frente a resultados medidos" });
+    const [f1, auc] = within(metas).getAllByRole("row").slice(1);
+    expect(f1).toHaveTextContent("0.740No cumple");
+    expect(auc).toHaveTextContent("0.923Cumple");
+  });
+
+  it("sin evaluación muestra las metas pero ningún resultado", async () => {
+    responderCon("get", "/modelo", { ...FICHA_MODELO, evaluacion: null });
+    renderApp("/modelo", "director");
+    const metas = await screen.findByRole("region", { name: "Metas de calidad frente a resultados medidos" });
+    const filas = within(metas).getAllByRole("row").slice(1).map((f) => within(f).getAllByRole("cell").map((c) => c.textContent));
+    expect(filas).toEqual([
+      ["F1", "≥ 0.75 (75 %)", "–", "Sin medición"],
+      ["AUC‑ROC", "> 0.80", "–", "Sin medición"],
+    ]);
+    expect(metas).toHaveTextContent("Sin resultado medido todavía");
   });
 
   it("informa si el servicio de ML no responde", async () => {
