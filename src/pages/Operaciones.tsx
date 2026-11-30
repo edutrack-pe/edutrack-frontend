@@ -1,35 +1,108 @@
 /** Páginas operativas: carga CSV (RF-03), predicción (RF-04), alertas (RF-06) y umbrales (RF-10). */
 import UploadFileIcon from "@mui/icons-material/UploadFile";
 import {
-  Alert, Box, Button, Card, CardContent, Chip, FormControl, InputLabel, List, ListItem, ListItemButton,
-  ListItemText, MenuItem, Select, Slider, Stack, ToggleButton, ToggleButtonGroup, Typography,
+  Alert, Box, Button, Card, CardContent, Chip, FormControl, InputLabel, LinearProgress, List, ListItem, ListItemButton,
+  ListItemText, MenuItem, Select, Slider, Stack, Step, StepLabel, Stepper, Table, TableBody, TableCell, TableContainer, TableHead,
+  TableRow, ToggleButton, ToggleButtonGroup, Typography,
 } from "@mui/material";
+import { revisarCsv, type Revision, type TipoCarga } from "../components/carga/revision";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { mensajeError } from "../api/client";
 import { alertasApi, aulasApi, FORMATOS_CARGA, formatoPermitido, ingestaApi, MENSAJE_FORMATO, riesgoApi } from "../api/endpoints";
 import { Cargando, ErrorApi, NOMBRE_FACTOR, Titulo } from "../components/comunes";
-import { MARCA, SEMAFORO } from "../theme";
+import { MARCA, OCULTO_VISUAL, RADIO, SEMAFORO } from "../theme";
+
+const PASOS_CARGA = ["Seleccionar", "Vista previa", "Validar", "Confirmar", "Resultado"];
+
+/** Vista previa y revisión preliminar (solo CSV; un .xlsx se valida en el servidor). */
+function RevisionArchivo({ archivo, revision }: { archivo: File; revision: Revision | null | "xlsx" }) {
+  if (revision === "xlsx") {
+    return <Alert severity="info">La vista previa está disponible para archivos CSV. El servidor revisará el Excel al importarlo.</Alert>;
+  }
+  if (!revision) return <LinearProgress aria-label="Leyendo el archivo" />;
+  const ok = !revision.faltantes.length && !revision.observaciones.length;
+  return (
+    <Stack spacing={1.5}>
+      <Box component="section" aria-labelledby="vista-previa-titulo">
+        <Typography id="vista-previa-titulo" variant="h6" component="h2">Vista previa</Typography>
+        <Typography variant="auxiliar" sx={{ mb: 1 }}>
+          {archivo.name} · {revision.totalFilas} {revision.totalFilas === 1 ? "fila" : "filas"} de datos
+          {revision.totalFilas > revision.filas.length ? ` · se muestran las primeras ${revision.filas.length}` : ""}
+        </Typography>
+        <TableContainer sx={{ position: "relative", border: `1px solid ${MARCA.linea}`, borderRadius: RADIO.lg }}>
+          <Table size="small" aria-labelledby="vista-previa-titulo">
+            <TableHead><TableRow>{revision.cabecera.map((c, i) => <TableCell key={`${c}-${i}`}>{c}</TableCell>)}</TableRow></TableHead>
+            <TableBody>
+              {revision.filas.map((f, i) => (
+                <TableRow key={i}>{revision.cabecera.map((_, j) => <TableCell key={j}>{f[j] ?? ""}</TableCell>)}</TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </TableContainer>
+      </Box>
+      <Box component="section" aria-labelledby="revision-titulo">
+        <Typography id="revision-titulo" variant="h6" component="h2" sx={OCULTO_VISUAL}>Revisión preliminar</Typography>
+        {ok ? (
+          <Alert severity="success">Revisión preliminar sin observaciones. El servidor hará la validación definitiva al importar.</Alert>
+        ) : (
+          <Alert severity="warning">
+            <strong>Revisión preliminar:</strong> {revision.faltantes.length
+              ? `faltan las columnas ${revision.faltantes.join(", ")}. Usa la plantilla oficial.`
+              : "revisa estas filas antes de importar. Si hay errores, el servidor no importará ningún registro."}
+            {revision.observaciones.length > 0 && (
+              <Box component="ul" sx={{ m: 0, mt: 0.5, pl: 2 }}>{revision.observaciones.map((o) => <li key={o}>{o}</li>)}</Box>
+            )}
+          </Alert>
+        )}
+      </Box>
+    </Stack>
+  );
+}
 
 export function CargaCSV() {
-  const [tipo, setTipo] = useState<"notas" | "asistencias">("notas");
+  const [tipo, setTipo] = useState<TipoCarga>("notas");
   const [archivo, setArchivo] = useState<File | null>(null);
+  const [texto, setTexto] = useState<string | null>(null);
   const [formatoInvalido, setFormatoInvalido] = useState(false);
   const subir = useMutation({ mutationFn: () => ingestaApi.subir(tipo, archivo!) });
   const elegir = (f: File | null) => {
     subir.reset();
+    setTexto(null);
     setFormatoInvalido(!!f && !formatoPermitido(f.name));
-    setArchivo(f && formatoPermitido(f.name) ? f : null);
+    const valido = f && formatoPermitido(f.name) ? f : null;
+    setArchivo(valido);
+    if (valido && valido.name.toLowerCase().endsWith(".csv")) {
+      const lector = new FileReader();
+      lector.onload = () => setTexto(typeof lector.result === "string" ? lector.result : "");
+      lector.onerror = () => setTexto("");
+      lector.readAsText(valido);
+    }
   };
   const selector = useRef<HTMLInputElement>(null);
+  const esXlsx = !!archivo && archivo.name.toLowerCase().endsWith(".xlsx");
+  const revision = esXlsx ? "xlsx" as const : texto != null ? revisarCsv(texto, tipo) : null;
+  const paso = subir.data || subir.isError ? 4 : archivo ? (revision ? 3 : 1) : 0;
+  const conObservaciones = typeof revision === "object" && !!revision && (revision.faltantes.length + revision.observaciones.length > 0);
 
   return (
     <>
       <Titulo antetitulo="Gestión" subtitulo="Importa las notas o asistencias de tus cursos sin digitarlas una por una.">Carga masiva CSV / Excel</Titulo>
-      <Card sx={{ maxWidth: 640 }}>
+      <Card sx={{ maxWidth: 760 }}>
         <CardContent>
-          <Stack spacing={2}>
+          <Stack spacing={2.5}>
+            <Stepper activeStep={paso} alternativeLabel aria-label="Pasos de la carga"
+              sx={{ "& .MuiStepLabel-label": { fontSize: 12.5, mt: 0.75 }, "& .MuiStepIcon-root.Mui-active, & .MuiStepIcon-root.Mui-completed": { color: MARCA.acentoTexto } }}>
+              {PASOS_CARGA.map((p, i) => (
+                <Step key={p} completed={i < paso || (i === 4 && !!subir.data && !subir.data.errores.length)}>
+                  <StepLabel error={(i === 2 && conObservaciones) || (i === 4 && (subir.isError || !!subir.data?.errores.length))}
+                    optional={i === 2 && conObservaciones ? <Typography variant="auxiliar" component="span">Con observaciones</Typography> : undefined}>
+                    {p}
+                  </StepLabel>
+                </Step>
+              ))}
+            </Stepper>
             <ToggleButtonGroup exclusive aria-label="Tipo de carga" value={tipo} onChange={(_, v) => v && setTipo(v)} size="small">
               <ToggleButton value="notas">Notas</ToggleButton>
               <ToggleButton value="asistencias">Asistencias</ToggleButton>
@@ -45,6 +118,7 @@ export function CargaCSV() {
             <input ref={selector} hidden type="file" accept={FORMATOS_CARGA.join(",")}
               onChange={(e) => { elegir(e.target.files?.[0] ?? null); e.target.value = ""; }} />
             {formatoInvalido && <Alert severity="error">{MENSAJE_FORMATO}</Alert>}
+            {archivo && !subir.data && <RevisionArchivo archivo={archivo} revision={revision} />}
             <Button variant="contained" size="large" disabled={!archivo || subir.isPending} onClick={() => subir.mutate()}>
               {subir.isPending ? "Importando…" : "Importar"}
             </Button>
