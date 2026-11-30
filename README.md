@@ -39,7 +39,9 @@ Para levantar todo el sistema (MySQL + backend + ML + frontend) usa el `docker-c
 | Ruta | Pantalla | Roles | Requisito |
 |---|---|---|---|
 | `/login` | Inicio de sesión (JWT) | todos | RF-01 |
-| `/dashboard` | KPIs, gráfico por aula, evaluaciones próximas, PDF | director, tutor, analista, docente | RF-05, RF-09 |
+| `/dashboard-director` | Panorama del director (inicio de su sesión) | director | RF-01, RF-05, RF-09 |
+| `/dashboard-docente` | Panorama del docente (inicio de su sesión) | docente | RF-01, RF-05 |
+| `/dashboard` | KPIs, gráficos de riesgo, tabla de atención, evaluaciones próximas, PDF (inicio del tutor y del analista; alias para el resto) | director, tutor, analista, docente | RF-05, RF-09 |
 | `/estudiantes` | Lista ordenada por riesgo con filtros | director, tutor, analista, docente | RF-02 |
 | `/estudiantes/:id` | Ficha: semáforo, factores, pautas, notas | director, tutor, analista, docente | RF-02 |
 | `/portal` | Resumen del hijo(a) con recomendaciones para el hogar | padre | RF-07 |
@@ -93,6 +95,14 @@ npx playwright install chromium
 Cubre: login de los 5 roles y recorrido de todas sus rutas, ficha desde el panorama, una acción principal por rol (PDF, alerta leída, carga CSV, umbrales, encuesta), redirecciones sin permiso, desborde horizontal, axe con contraste en Login, Panorama, Estudiantes, Ficha y Portal, orden de tabulación, foco visible y tamaño táctil mínimo de 44 px en celular.
 
 El CI de GitHub Actions ejecuta ambos niveles en cada push y Pull Request.
+
+**E2E integral (stack real, sin mocks).** `e2e-integral/integral.spec.ts` recorre las siete historias del MVP contra el backend, el microservicio ML con el Random Forest entrenado y una base recién cargada con el seed: login y RBAC → registro y edición de un estudiante → carga CSV transaccional → predicción → dashboard con filtros → alertas del tutor → portal familiar. Requiere los tres servicios levantados (backend en 8000, ML en 8001, frontend con `VITE_USE_MOCKS=false` en 5173):
+
+```bash
+E2E_PASSWORD=<clave del seed> npx playwright test -c playwright.integral.config.ts
+```
+
+Genera reporte HTML, trazas y capturas en `playwright-report-integral/` y `test-results-integral/` (no versionados). Resultados de la última ejecución en `edutrack-backend/docs/qa/TEST_EXECUTION_REPORT.md`.
 
 ## Docker
 

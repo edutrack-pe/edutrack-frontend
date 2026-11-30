@@ -53,15 +53,42 @@ describe("Panorama (dashboard)", () => {
     expect(await screen.findByRole("heading", { level: 1, name: "Estudiantes" })).toBeInTheDocument();
   });
 
-  it("el tutor ve solo su aula y descarga el PDF del aula", async () => {
-    Object.assign(URL, { createObjectURL: vi.fn(() => "blob:pdf"), revokeObjectURL: vi.fn() });
-    const clic = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
+  it("el tutor ve solo su aula, previsualiza el PDF y lo descarga con el nombre del reporte bimestral", async () => {
+    const revocar = vi.fn();
+    Object.assign(URL, { createObjectURL: vi.fn(() => "blob:pdf"), revokeObjectURL: revocar });
+    const nombres: string[] = [];
+    vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(function (this: HTMLAnchorElement) { nombres.push(this.download); });
     const { usuario } = renderApp("/dashboard", "tutor");
     expect(await screen.findByText("Tu aula · bimestre 1")).toBeInTheDocument();
     expect(screen.getAllByRole("region", { name: /^Aula / })).toHaveLength(1);
     await usuario.click(screen.getByRole("button", { name: "Reporte PDF de 3° A" }));
-    await waitFor(() => expect(clic).toHaveBeenCalledOnce());
+    const vista = await screen.findByRole("dialog", { name: /Reporte bimestral · 3° A/ });
+    expect(within(vista).getByTitle(/Vista previa de reporte_bimestral_\d{4}_3_a\.pdf/)).toHaveAttribute("src", "blob:pdf");
+    await usuario.click(within(vista).getByRole("button", { name: "Descargar PDF" }));
+    expect(nombres).toEqual([`reporte_bimestral_${new Date().getFullYear()}_3_a.pdf`]);
+    await usuario.click(within(vista).getByRole("button", { name: "Cerrar" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    expect(revocar).toHaveBeenCalledWith("blob:pdf");
     expect(window.alert).not.toHaveBeenCalled();
+  });
+
+  it("si el aula no tiene datos, el PDF se avisa y se puede reintentar (RF-09)", async () => {
+    responderError("get", "/reportes/aula/1/pdf", 404, "No hay datos para generar el documento PDF");
+    const { usuario } = renderApp("/dashboard", "director");
+    await titular();
+    await usuario.click(screen.getByRole("button", { name: "Reporte PDF de 3° A" }));
+    await waitFor(() => expect(window.alert).toHaveBeenCalledWith("No hay datos para generar el documento PDF"));
+  });
+
+  it("muestra la tasa de asistencia y el histograma de promedios (RF-05)", async () => {
+    renderApp("/dashboard", "director");
+    await titular();
+    const d = comoDirector("/dashboard/resumen") as { asistencia_pct: number; distribucion_notas: { rango: string; estudiantes: number }[] };
+    const seccion = screen.getByRole("region", { name: "Notas y asistencia" });
+    expect(within(seccion).getByText("Tasa de asistencia")).toBeInTheDocument();
+    expect(within(seccion).getByText(`${d.asistencia_pct} %`)).toBeInTheDocument();
+    const histograma = within(seccion).getByRole("img", { name: /^Histograma de promedios/ });
+    for (const r of d.distribucion_notas) expect(histograma).toHaveAccessibleName(expect.stringContaining(`${r.estudiantes} con promedio ${r.rango}`));
   });
 
   it("si el PDF falla, avisa con el mensaje del backend", async () => {
@@ -119,8 +146,9 @@ describe("Panorama (dashboard)", () => {
 
   it("indica cuando nadie está en riesgo alto", async () => {
     responderCon("get", "/dashboard/resumen", {
-      total_estudiantes: 2, verde: 1, amarillo: 1, rojo: 0, sin_calcular: 0,
-      aulas: [{ aula_id: 1, aula: "3° A", total: 2, verde: 1, amarillo: 1, rojo: 0, sin_calcular: 0 }],
+      total_estudiantes: 2, evaluados: 2, verde: 1, amarillo: 1, rojo: 0, sin_calcular: 0,
+      porcentajes: { verde: 50, amarillo: 50, rojo: 0 },
+      aulas: [{ aula_id: 1, aula: "3° A", grado: 3, seccion: "A", total: 2, verde: 1, amarillo: 1, rojo: 0, sin_calcular: 0 }],
     });
     responderCon("get", "/estudiantes", []);
     renderApp("/dashboard", "director");
@@ -249,7 +277,7 @@ describe("Ficha del estudiante", () => {
     expect(screen.getByText("Factores que más influyen")).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Pautas pedagógicas sugeridas" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Notas por curso" })).toBeInTheDocument();
-    expect(screen.getAllByRole("progressbar")).toHaveLength(4);
+    expect(screen.getAllByRole("progressbar", { name: / de 20$/ })).toHaveLength(4);
     expect(screen.getByRole("progressbar", { name: /^Matemática: [\d.]+ de 20$/ })).toBeInTheDocument();
   });
 
@@ -261,8 +289,8 @@ describe("Ficha del estudiante", () => {
   });
 
   it("avisa cuando el riesgo aún no se calculó", async () => {
-    const e: Estudiante = { id: 99, codigo: "A0099", nombres: "Lucía", apellidos: "Prueba", aula_id: 1, riesgo: null, probabilidad: null };
-    const vacia: Ficha = { estudiante: e, aula: "3° A", notas: [], asistencias_total: 0, inasistencias: 0, tareas_entregadas_pct: null, prediccion: null, pautas: [] };
+    const e: Estudiante = { id: 99, codigo: "A0099", nombres: "Lucía", apellidos: "Prueba", aula_id: 1, apoderado_id: null, riesgo: null, probabilidad: null };
+    const vacia: Ficha = { estudiante: e, aula: "3° A", notas: [], asistencias_total: 0, inasistencias: 0, asistencia_pct: null, conducta: [], tareas_entregadas_pct: null, prediccion: null, pautas: [] };
     responderCon("get", "/estudiantes/99", vacia as never);
     renderApp("/estudiantes/99", "director");
     expect(await screen.findByText("Aún no se ha calculado el riesgo de este estudiante.")).toBeInTheDocument();

@@ -57,7 +57,7 @@ export const test = base.extend<{
 
 export { expect };
 
-export const INICIO: Record<Rol, string> = { director: "/dashboard", docente: "/dashboard", tutor: "/dashboard", analista: "/dashboard", padre: "/portal" };
+export const INICIO: Record<Rol, string> = { director: "/dashboard-director", docente: "/dashboard-docente", tutor: "/dashboard", analista: "/dashboard", padre: "/portal" };
 
 /** Inicia sesión desde el formulario, como lo haría una persona. */
 export async function ingresar(page: Page, rol: Rol) {
