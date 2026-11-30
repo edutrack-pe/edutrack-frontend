@@ -50,6 +50,13 @@ export function App() {
             <Route path="/estudiantes" element={<Estudiantes />} />
             <Route path="/estudiantes/:id" element={<FichaEstudiante />} />
           </Route>
+          {/* RF-01: ruta propia del panorama del director y del docente. /dashboard sigue vigente para los cuatro roles (enlaces existentes). */}
+          <Route element={<ProtectedRoute roles={["director"]} />}>
+            <Route path="/dashboard-director" element={<Dashboard />} />
+          </Route>
+          <Route element={<ProtectedRoute roles={["docente"]} />}>
+            <Route path="/dashboard-docente" element={<Dashboard />} />
+          </Route>
           <Route element={<ProtectedRoute roles={["padre"]} />}>
             <Route path="/portal" element={<PortalPadre />} />
             <Route path="/encuesta" element={<Encuesta />} />

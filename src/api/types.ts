@@ -47,6 +47,13 @@ export interface Estudiante {
   probabilidad: number | null;
 }
 
+export interface Curso {
+  id: number;
+  nombre: string;
+  aula_id: number;
+  docente_id: number | null;
+}
+
 export interface Nota {
   id: number;
   estudiante_id: number;
@@ -112,6 +119,10 @@ export interface Dashboard {
   /** Porcentaje de cada nivel sobre los evaluados (0 a 100). */
   porcentajes: Record<Riesgo, number>;
   aulas: ResumenAula[];
+  /** RF-05 · Tasa de asistencia del conjunto filtrado (0 a 100); `null` si no hay registros. */
+  asistencia_pct?: number | null;
+  /** RF-05 · Histograma: estudiantes por rango de promedio. */
+  distribucion_notas?: { rango: string; estudiantes: number }[];
 }
 
 export interface ResultadoPrediccion {
@@ -150,6 +161,33 @@ export interface Acta {
   fecha: string;
   acuerdos: string;
   compromisos: string | null;
+  estado: EstadoActa;
+}
+
+export type EstadoActa = "En Seguimiento" | "Cumplido";
+
+/** RF-11 · Tarea asignada a un estudiante. */
+export interface Tarea {
+  id: number;
+  estudiante_id: number;
+  curso_id: number;
+  curso: string | null;
+  titulo: string;
+  fecha_entrega: string;
+  entregada: boolean;
+  /** Negativo si la fecha de entrega ya pasó. */
+  dias_restantes: number;
+}
+
+/** RF-11 · Aviso preventivo al apoderado (evaluación o tarea de los próximos 8 días). */
+export interface Aviso {
+  tipo: "evaluacion" | "tarea";
+  estudiante_id: number;
+  estudiante: string;
+  titulo: string;
+  fecha: string;
+  dias_restantes: number;
+  mensaje: string;
 }
 
 export interface Evento {

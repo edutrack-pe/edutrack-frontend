@@ -39,7 +39,9 @@ Para levantar todo el sistema (MySQL + backend + ML + frontend) usa el `docker-c
 | Ruta | Pantalla | Roles | Requisito |
 |---|---|---|---|
 | `/login` | Inicio de sesión (JWT) | todos | RF-01 |
-| `/dashboard` | KPIs, gráfico por aula, evaluaciones próximas, PDF | director, tutor, analista, docente | RF-05, RF-09 |
+| `/dashboard-director` | Panorama del director (inicio de su sesión) | director | RF-01, RF-05, RF-09 |
+| `/dashboard-docente` | Panorama del docente (inicio de su sesión) | docente | RF-01, RF-05 |
+| `/dashboard` | KPIs, gráficos de riesgo, tabla de atención, evaluaciones próximas, PDF (inicio del tutor y del analista; alias para el resto) | director, tutor, analista, docente | RF-05, RF-09 |
 | `/estudiantes` | Lista ordenada por riesgo con filtros | director, tutor, analista, docente | RF-02 |
 | `/estudiantes/:id` | Ficha: semáforo, factores, pautas, notas | director, tutor, analista, docente | RF-02 |
 | `/portal` | Resumen del hijo(a) con recomendaciones para el hogar | padre | RF-07 |

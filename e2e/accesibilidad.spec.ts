@@ -80,8 +80,14 @@ test("teclado: navegar por el menú y abrir una ficha desde la tabla", async ({ 
   await expect.poll(() => focoVisible(page), "el enlace enfocado muestra un indicador de foco").toBe(true);
   await page.keyboard.press("Enter");
   await expect(page).toHaveURL(/\/estudiantes$/);
+  // El panorama también tiene una tabla: se espera a que la página de Estudiantes reemplace a la anterior.
+  await expect(page.getByRole("heading", { level: 1, name: "Estudiantes" })).toBeVisible();
   const fila = page.getByRole("row").nth(1);
-  await fila.focus();
+  // El foco pasa al <main> al terminar el cambio de página; se reintenta hasta que la fila conserve el foco.
+  await expect(async () => {
+    await fila.focus();
+    await expect(fila).toBeFocused({ timeout: 300 });
+  }).toPass({ timeout: 5_000 });
   await page.keyboard.press("Enter");
   await expect(page).toHaveURL(/\/estudiantes\/\d+$/);
 });

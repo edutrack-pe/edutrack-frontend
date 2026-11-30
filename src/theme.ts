@@ -11,43 +11,53 @@ import type { Riesgo } from "./api/types";
  * Estos colores SOLO comunican riesgo o estado, nunca decoración.
  */
 export const SEMAFORO: Record<Riesgo, { color: string; texto: string; fondo: string; borde: string; etiqueta: string; corto: string }> = {
-  verde: { color: "#14866d", texto: "#0f6b57", fondo: "#e3f2ec", borde: "#b9dfd1", etiqueta: "Riesgo bajo", corto: "Bajo" },
-  amarillo: { color: "#e0a800", texto: "#7a5a00", fondo: "#fbf1cf", borde: "#efd98a", etiqueta: "Riesgo moderado", corto: "Moderado" },
-  rojo: { color: "#cf3a2b", texto: "#a92b1f", fondo: "#fbe4e1", borde: "#f1bcb5", etiqueta: "Riesgo alto", corto: "Alto" },
+  // `color` es el relleno (#16A34A, #EAB308, #DC2626); `texto` es la tinta AA (≥ 4,5:1) sobre `fondo` y sobre blanco.
+  verde: { color: "#16a34a", texto: "#15803d", fondo: "#ecfdf3", borde: "#bbf7d0", etiqueta: "Riesgo bajo", corto: "Bajo" },
+  amarillo: { color: "#eab308", texto: "#854d0e", fondo: "#fefce8", borde: "#fde68a", etiqueta: "Riesgo moderado", corto: "Moderado" },
+  rojo: { color: "#dc2626", texto: "#b91c1c", fondo: "#fef2f2", borde: "#fecaca", etiqueta: "Riesgo alto", corto: "Alto" },
 };
 
-/** Marca: pizarra (acción y navegación), superficies cálidas y tintas neutras. */
+/**
+ * Marca SaaS: navy (#101E35) para identidad, navegación y acción principal; teal como acento.
+ * Las claves conservan su nombre histórico («pizarra») para no tocar cada pantalla.
+ */
 export const MARCA = {
-  pizarra: "#1d3a33",
-  pizarraClara: "#2b5148",
-  pizarraOscura: "#142a25",
-  pizarraTenue: "#e8efec",
-  fondo: "#f6f4ef",
-  fondoHundido: "#efece5",
+  pizarra: "#101e35",
+  pizarraClara: "#1e3a5f",
+  pizarraOscura: "#0a1424",
+  pizarraTenue: "#eef2f7",
+  /** Teal de acento (#0D9488): indicadores, gráficos y foco. Sobre blanco no llega a 4,5:1, así que no se usa para texto pequeño. */
+  acento: "#0d9488",
+  /** Teal para texto y enlaces (5,5:1 sobre blanco). */
+  acentoTexto: "#0f766e",
+  acentoTenue: "#f0fdfa",
+  fondo: "#f8fafc",
+  fondoHundido: "#f1f5f9",
   papel: "#ffffff",
-  tinta: "#18211e",
-  grafito: "#5b6762",
-  /** Solo para íconos y bordes (3,6:1 sobre blanco): no usar para texto, no llega a 4,5:1. */
-  grafitoSuave: "#7d8984",
-  linea: "#e6e2d9",
-  lineaFuerte: "#d4cfc4",
-  tizaTexto: "#e6eee9",
-  tizaApagada: "#9fb6ad",
-  sinCalcular: "#c9d1cd",
-  sinCalcularFondo: "#eef1ef",
+  tinta: "#0f172a",
+  /** Texto secundario. #64748B no llega a 4,5:1 sobre los fondos tenues, por eso se usa el slate-600. */
+  grafito: "#475569",
+  /** Solo para íconos y bordes: no usar para texto, no llega a 4,5:1. */
+  grafitoSuave: "#94a3b8",
+  linea: "#e2e8f0",
+  lineaFuerte: "#cbd5e1",
+  tizaTexto: "#e2e8f0",
+  tizaApagada: "#94a3b8",
+  sinCalcular: "#cbd5e1",
+  sinCalcularFondo: "#f1f5f9",
   blanco: "#ffffff",
 };
 
-/** Radios en px (string para no multiplicarse por `shape.borderRadius` en `sx`). */
-export const RADIO = { xs: "6px", sm: "8px", md: "12px", lg: "16px", xl: "20px", pill: "999px" } as const;
+/** Radios en px (8–12 px; string para no multiplicarse por `shape.borderRadius` en `sx`). */
+export const RADIO = { xs: "4px", sm: "6px", md: "8px", lg: "12px", xl: "12px", pill: "999px" } as const;
 
-/** Sombras muy suaves teñidas de pizarra, nunca negras. */
+/** Sombras sutiles teñidas de slate, nunca negras. */
 export const SOMBRA = {
   ninguna: "none",
-  xs: `0 1px 2px ${alpha(MARCA.pizarra, 0.06)}`,
-  sm: `0 1px 2px ${alpha(MARCA.pizarra, 0.05)}, 0 8px 24px -12px ${alpha(MARCA.pizarra, 0.12)}`,
-  md: `0 2px 6px ${alpha(MARCA.pizarra, 0.06)}, 0 20px 44px -20px ${alpha(MARCA.pizarra, 0.22)}`,
-  foco: `0 0 0 3px ${alpha(MARCA.pizarra, 0.18)}`,
+  xs: `0 1px 2px ${alpha(MARCA.tinta, 0.05)}`,
+  sm: `0 1px 2px ${alpha(MARCA.tinta, 0.04)}, 0 1px 3px ${alpha(MARCA.tinta, 0.06)}`,
+  md: `0 4px 6px -1px ${alpha(MARCA.tinta, 0.06)}, 0 12px 24px -8px ${alpha(MARCA.tinta, 0.12)}`,
+  foco: `0 0 0 3px ${alpha(MARCA.acento, 0.25)}`,
 } as const;
 
 /** Espaciado en unidades de 8 px (escala de MUI). */
@@ -66,14 +76,15 @@ export const TACTO_GRUESO = "@media (pointer: coarse)";
 
 /** Texto solo para lectores de pantalla (oculto a la vista, presente en el árbol de accesibilidad). */
 export const OCULTO_VISUAL = {
-  position: "absolute", width: 1, height: 1, padding: 0, margin: -1, overflow: "hidden",
+  // "1px" y no 1: en `sx` de MUI, 1 significa 100 %.
+  position: "absolute", width: "1px", height: "1px", padding: 0, margin: "-1px", overflow: "hidden",
   clip: "rect(0 0 0 0)", whiteSpace: "nowrap", border: 0,
 } as const;
 
 export const MOVIMIENTO = { rapido: "120ms", base: "180ms", curva: "cubic-bezier(.2,.7,.2,1)" } as const;
 
-export const FUENTE_TITULO = '"Bricolage Grotesque", "Segoe UI", sans-serif';
-export const FUENTE_TEXTO = '"Public Sans", "Segoe UI", Roboto, Arial, sans-serif';
+export const FUENTE_TITULO = '"Inter", "Segoe UI", system-ui, sans-serif';
+export const FUENTE_TEXTO = '"Inter", "Segoe UI", system-ui, Roboto, Arial, sans-serif';
 
 /* ───────────────── Variantes tipográficas propias ───────────────── */
 
@@ -97,14 +108,14 @@ declare module "@mui/material/Typography" {
   }
 }
 
-const enfoque = { outline: `2px solid ${MARCA.pizarra}`, outlineOffset: 2 };
+const enfoque = { outline: `2px solid ${MARCA.acentoTexto}`, outlineOffset: 2 };
 
 /* ───────────────────────── Tema ───────────────────────── */
 
 export const theme = createTheme({
   palette: {
     primary: { main: MARCA.pizarra, light: MARCA.pizarraClara, dark: MARCA.pizarraOscura, contrastText: MARCA.blanco },
-    secondary: { main: MARCA.grafito },
+    secondary: { main: MARCA.acentoTexto, light: MARCA.acento, contrastText: MARCA.blanco },
     error: { main: SEMAFORO.rojo.color, dark: SEMAFORO.rojo.texto, light: SEMAFORO.rojo.fondo },
     warning: { main: SEMAFORO.amarillo.color, dark: SEMAFORO.amarillo.texto, light: SEMAFORO.amarillo.fondo },
     success: { main: SEMAFORO.verde.color, dark: SEMAFORO.verde.texto, light: SEMAFORO.verde.fondo },
@@ -118,20 +129,20 @@ export const theme = createTheme({
   typography: {
     fontFamily: FUENTE_TEXTO,
     fontSize: 14,
-    h1: { fontFamily: FUENTE_TITULO, fontWeight: 800, fontSize: "clamp(1.9rem, 1.4rem + 2vw, 2.75rem)", letterSpacing: "-0.025em", lineHeight: 1.08 },
-    h2: { fontFamily: FUENTE_TITULO, fontWeight: 800, fontSize: "clamp(1.6rem, 1.3rem + 1.2vw, 2.1rem)", letterSpacing: "-0.02em", lineHeight: 1.12 },
-    h3: { fontFamily: FUENTE_TITULO, fontWeight: 700, fontSize: "1.45rem", letterSpacing: "-0.015em", lineHeight: 1.2 },
-    h4: { fontFamily: FUENTE_TITULO, fontWeight: 800, letterSpacing: "-0.02em", lineHeight: 1.1 },
-    h5: { fontFamily: FUENTE_TITULO, fontWeight: 700, letterSpacing: "-0.01em", lineHeight: 1.2 },
-    h6: { fontFamily: FUENTE_TITULO, fontWeight: 700, fontSize: "1.1rem", letterSpacing: "-0.005em", lineHeight: 1.3 },
+    h1: { fontFamily: FUENTE_TITULO, fontWeight: 700, fontSize: "clamp(1.6rem, 1.3rem + 1.2vw, 2.1rem)", letterSpacing: "-0.025em", lineHeight: 1.15 },
+    h2: { fontFamily: FUENTE_TITULO, fontWeight: 700, fontSize: "clamp(1.4rem, 1.2rem + 0.8vw, 1.75rem)", letterSpacing: "-0.02em", lineHeight: 1.2 },
+    h3: { fontFamily: FUENTE_TITULO, fontWeight: 700, fontSize: "1.3rem", letterSpacing: "-0.015em", lineHeight: 1.25 },
+    h4: { fontFamily: FUENTE_TITULO, fontWeight: 700, letterSpacing: "-0.02em", lineHeight: 1.15 },
+    h5: { fontFamily: FUENTE_TITULO, fontWeight: 600, letterSpacing: "-0.01em", lineHeight: 1.25 },
+    h6: { fontFamily: FUENTE_TITULO, fontWeight: 600, fontSize: "1rem", letterSpacing: "-0.01em", lineHeight: 1.35 },
     subtitle1: { fontSize: "1.03rem", lineHeight: 1.55, color: MARCA.grafito },
     subtitle2: { fontWeight: 700 },
     body1: { lineHeight: 1.55 },
     body2: { lineHeight: 1.5 },
-    button: { fontWeight: 700, textTransform: "none", letterSpacing: 0 },
-    overline: { fontWeight: 700, fontSize: "0.72rem", letterSpacing: "0.08em", lineHeight: 1.6 },
-    metrica: { fontFamily: FUENTE_TITULO, fontWeight: 800, fontSize: "1.9rem", letterSpacing: "-0.02em", lineHeight: 1.05, fontVariantNumeric: "tabular-nums" },
-    etiqueta: { fontSize: "0.8rem", fontWeight: 700, color: MARCA.grafito, lineHeight: 1.4 },
+    button: { fontWeight: 600, textTransform: "none", letterSpacing: 0 },
+    overline: { fontWeight: 600, fontSize: "0.72rem", letterSpacing: "0.06em", lineHeight: 1.6 },
+    metrica: { fontFamily: FUENTE_TITULO, fontWeight: 700, fontSize: "1.75rem", letterSpacing: "-0.025em", lineHeight: 1.1, fontVariantNumeric: "tabular-nums" },
+    etiqueta: { fontSize: "0.8rem", fontWeight: 600, color: MARCA.grafito, lineHeight: 1.4 },
     auxiliar: { fontSize: "0.8125rem", color: MARCA.grafito, lineHeight: 1.45 },
   },
   components: {
@@ -200,7 +211,7 @@ export const theme = createTheme({
           "& .MuiOutlinedInput-notchedOutline": { borderColor: MARCA.lineaFuerte },
           "&:hover:not(.Mui-disabled):not(.Mui-error) .MuiOutlinedInput-notchedOutline": { borderColor: MARCA.grafito },
           "&.Mui-focused": { boxShadow: SOMBRA.foco },
-          "&.Mui-focused .MuiOutlinedInput-notchedOutline": { borderWidth: 1.5, borderColor: MARCA.pizarra },
+          "&.Mui-focused .MuiOutlinedInput-notchedOutline": { borderWidth: 1.5, borderColor: MARCA.acentoTexto },
           "&.Mui-error.Mui-focused": { boxShadow: `0 0 0 3px ${alpha(SEMAFORO.rojo.color, 0.18)}` },
           "&.Mui-disabled": { backgroundColor: MARCA.fondoHundido },
         },
@@ -209,7 +220,7 @@ export const theme = createTheme({
       },
     },
     MuiInputLabel: {
-      styleOverrides: { root: { fontWeight: 500, "&.Mui-focused": { color: MARCA.pizarra } } },
+      styleOverrides: { root: { fontWeight: 500, "&.Mui-focused": { color: MARCA.acentoTexto } } },
     },
     MuiFormHelperText: { styleOverrides: { root: { marginInline: 2, fontSize: "0.8rem" } } },
     MuiFormLabel: { styleOverrides: { root: { fontWeight: 700, color: MARCA.tinta, "&.Mui-focused": { color: MARCA.tinta } } } },
@@ -256,7 +267,7 @@ export const theme = createTheme({
         standardSuccess: { backgroundColor: SEMAFORO.verde.fondo, color: SEMAFORO.verde.texto, borderColor: SEMAFORO.verde.borde },
         standardWarning: { backgroundColor: SEMAFORO.amarillo.fondo, color: SEMAFORO.amarillo.texto, borderColor: SEMAFORO.amarillo.borde },
         standardError: { backgroundColor: SEMAFORO.rojo.fondo, color: SEMAFORO.rojo.texto, borderColor: SEMAFORO.rojo.borde },
-        standardInfo: { backgroundColor: MARCA.pizarraTenue, color: MARCA.pizarra, borderColor: alpha(MARCA.pizarra, 0.12) },
+        standardInfo: { backgroundColor: MARCA.acentoTenue, color: MARCA.pizarra, borderColor: alpha(MARCA.acento, 0.25), "& .MuiAlert-icon": { color: MARCA.acentoTexto } },
         outlined: { backgroundColor: MARCA.papel },
       },
     },
@@ -266,7 +277,7 @@ export const theme = createTheme({
       },
     },
     MuiTabs: {
-      styleOverrides: { indicator: { height: 3, borderRadius: 3 } },
+      styleOverrides: { indicator: { height: 2, borderRadius: 2, backgroundColor: MARCA.acento } },
     },
     MuiTab: {
       styleOverrides: { root: { textTransform: "none", fontWeight: 700, minHeight: TACTIL, fontSize: "0.94rem" } },
