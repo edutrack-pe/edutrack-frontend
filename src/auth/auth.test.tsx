@@ -11,9 +11,11 @@ import { inicioPorRol, useAuth } from "./AuthContext";
 const envoltorio = ({ children }: { children: ReactNode }) => <Proveedores client={crearQueryClient(0)}>{children}</Proveedores>;
 
 describe("inicioPorRol", () => {
-  it("lleva al apoderado a su portal y al resto al panorama", () => {
+  it("lleva al apoderado a su portal y al resto al panorama (RF-01: ruta propia del director y del docente)", () => {
     expect(inicioPorRol("padre")).toBe("/portal");
-    for (const rol of ["director", "docente", "tutor", "analista"] as const) expect(inicioPorRol(rol)).toBe("/dashboard");
+    expect(inicioPorRol("director")).toBe("/dashboard-director");
+    expect(inicioPorRol("docente")).toBe("/dashboard-docente");
+    for (const rol of ["tutor", "analista"] as const) expect(inicioPorRol(rol)).toBe("/dashboard");
   });
 });
 
