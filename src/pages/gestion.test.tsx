@@ -305,7 +305,7 @@ describe("Actas de tutoría (RF-08)", () => {
     if (texto) await usuario.type(campo, texto);
     await usuario.click(screen.getByRole("button", { name: "Guardar acta" }));
     expect(campo).toHaveAttribute("aria-invalid", "true");
-    expect(campo).toHaveAccessibleDescription("Escribe al menos 3 caracteres con el acuerdo de la reunión");
+    expect(campo).toHaveAccessibleDescription("Complete la descripción de los acuerdos antes de guardar");
     expect(campo).toHaveFocus();
     expect(peticiones.some((p) => p.metodo === "POST" && p.ruta === "/actas")).toBe(false);
   });

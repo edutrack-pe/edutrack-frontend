@@ -1,4 +1,6 @@
 /** Ficha del modelo predictivo publicado (director y analista): calidad, matriz de confusión e importancia de variables. */
+import CheckIcon from "@mui/icons-material/CheckCircleOutlineRounded";
+import CloseIcon from "@mui/icons-material/HighlightOffRounded";
 import { Alert, Box, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, Typography } from "@mui/material";
 import { useQuery } from "@tanstack/react-query";
 import { USE_MOCKS } from "../api/client";
@@ -6,7 +8,7 @@ import { riesgoApi } from "../api/endpoints";
 import type { EvaluacionModelo, MatrizConfusion } from "../api/types";
 import { Cargando, ErrorApi, Titulo } from "../components/comunes";
 import { FilaMetricas, Metrica, Superficie } from "../components/Superficie";
-import { ESPACIO, MARCA, RADIO } from "../theme";
+import { ESPACIO, MARCA, RADIO, SEMAFORO } from "../theme";
 
 /** Nombres neutros de las variables (no describen riesgo, solo qué mide cada una). */
 export const NOMBRE_VARIABLE: Record<string, string> = {
@@ -46,10 +48,14 @@ export default function Modelo() {
       </Typography>
 
       {!ev ? (
-        <Alert severity="info">Este modelo no incluye su evaluación. Vuelve a entrenarlo con <code>python -m pipeline.entrenar</code> para verla aquí.</Alert>
+        <Box sx={{ display: "grid", gap: ESPACIO.bloque }}>
+          <Alert severity="info">Este modelo no incluye su evaluación. Vuelve a entrenarlo con <code>python -m pipeline.entrenar</code> para verla aquí.</Alert>
+          <MetasVsResultados ev={null} />
+        </Box>
       ) : (
         <Box sx={{ display: "grid", gap: ESPACIO.bloque }}>
           <EstadoCalidad ev={ev} />
+          <MetasVsResultados ev={ev} />
           <Desempeno ev={ev} />
           <Box sx={{ display: "grid", gap: ESPACIO.bloque, gridTemplateColumns: { xs: "1fr", md: "repeat(2, minmax(0, 1fr))" } }}>
             <Matriz matriz={ev.prueba.matriz_confusion} umbral={ev.prueba.umbral} />
@@ -87,14 +93,73 @@ function EstadoCalidad({ ev }: { ev: EvaluacionModelo }) {
   );
 }
 
+/**
+ * Metas del requisito RNF-02, documentadas en la especificación. Solo se usan para mostrar la meta
+ * cuando el modelo no trae su evaluación; nunca se presentan como resultado.
+ */
+export const METAS_RNF02 = { f1_minimo: 0.75, auc_minimo_exclusivo: 0.8 } as const;
+
+function Estado({ cumple }: { cumple: boolean | null }) {
+  if (cumple == null) return <Typography variant="auxiliar" component="span">Sin medición</Typography>;
+  const s = SEMAFORO[cumple ? "verde" : "rojo"];
+  return (
+    <Box component="span" sx={{ display: "inline-flex", alignItems: "center", gap: 0.5, px: 1, py: 0.25, borderRadius: RADIO.pill,
+      bgcolor: s.fondo, color: s.texto, border: `1px solid ${s.borde}`, fontSize: 12.5, fontWeight: 600, whiteSpace: "nowrap" }}>
+      {cumple ? <CheckIcon sx={{ fontSize: 15 }} /> : <CloseIcon sx={{ fontSize: 15 }} />}{cumple ? "Cumple" : "No cumple"}
+    </Box>
+  );
+}
+
+/** Metas (objetivo) y resultados (medidos) en columnas distintas, para que nunca se confundan. */
+function MetasVsResultados({ ev }: { ev: EvaluacionModelo | null }) {
+  const metas = ev?.metas ?? METAS_RNF02;
+  const filas = [
+    { metrica: "F1", meta: `≥ ${metas.f1_minimo.toFixed(2)} (${Math.round(metas.f1_minimo * 100)} %)`,
+      valor: ev ? dec(ev.prueba.f1) : null, cumple: ev ? ev.prueba.f1 >= metas.f1_minimo : null },
+    { metrica: "AUC‑ROC", meta: `> ${metas.auc_minimo_exclusivo.toFixed(2)}`,
+      valor: ev ? dec(ev.prueba.auc_roc) : null, cumple: ev ? ev.prueba.auc_roc > metas.auc_minimo_exclusivo : null },
+  ];
+  return (
+    <Superficie titulo="Metas de calidad frente a resultados medidos" etiquetaId="modelo-metas"
+      detalle="La meta es el objetivo del requisito RNF-02, no un resultado. El resultado se mide con estudiantes que el modelo no vio al entrenar.">
+      <TableContainer tabIndex={0} role="group" aria-label="Tabla de metas y resultados (desplazable)" sx={{ position: "relative", border: `1px solid ${MARCA.linea}`, borderRadius: RADIO.lg }}>
+        <Table size="small" aria-labelledby="modelo-metas" sx={{ "& th, & td": { px: { xs: 1, sm: 2 } } }}>
+          <TableHead>
+            <TableRow>
+              <TableCell>Métrica</TableCell>
+              <TableCell sx={{ borderLeft: `1px dashed ${MARCA.lineaFuerte}` }}>Meta (objetivo)</TableCell>
+              <TableCell sx={{ borderLeft: `1px solid ${MARCA.linea}` }}>Resultado medido</TableCell>
+              <TableCell>Estado</TableCell>
+            </TableRow>
+          </TableHead>
+          <TableBody>
+            {filas.map((f) => (
+              <TableRow key={f.metrica}>
+                <TableCell sx={{ fontWeight: 600 }}>{f.metrica}</TableCell>
+                <TableCell sx={{ borderLeft: `1px dashed ${MARCA.lineaFuerte}`, color: MARCA.grafito }}>{f.meta}</TableCell>
+                <TableCell sx={{ borderLeft: `1px solid ${MARCA.linea}`, fontWeight: 700, fontVariantNumeric: "tabular-nums" }}>{f.valor ?? "–"}</TableCell>
+                <TableCell><Estado cumple={f.cumple} /></TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      </TableContainer>
+      <Typography variant="auxiliar" sx={{ mt: 1.25 }}>
+        {ev ? `Resultado medido del modelo publicado (la versión indicada arriba) en ${ev.datos.prueba} estudiantes de prueba (umbral ${dec(ev.prueba.umbral, 2)}).`
+          : "Sin resultado medido todavía: se muestran solo las metas del requisito."}
+      </Typography>
+    </Superficie>
+  );
+}
+
 function Desempeno({ ev }: { ev: EvaluacionModelo }) {
   const p = ev.prueba;
   return (
     <Superficie titulo="Desempeño en la prueba" etiquetaId="modelo-desempeno"
       detalle={`${ev.datos.prueba} estudiantes que el modelo no vio al entrenar · umbral de decisión ${dec(p.umbral, 2)}`}>
       <FilaMetricas columnas={4}>
-        <Metrica etiqueta="F1" valor={dec(p.f1)} detalle={`Meta ≥ ${ev.metas.f1_minimo} · ${p.f1 >= ev.metas.f1_minimo ? "cumple" : "no cumple"}`} />
-        <Metrica etiqueta="AUC‑ROC" valor={dec(p.auc_roc)} detalle={`Meta > ${ev.metas.auc_minimo_exclusivo} · ${p.auc_roc > ev.metas.auc_minimo_exclusivo ? "cumple" : "no cumple"}`} />
+        <Metrica etiqueta="F1" valor={dec(p.f1)} detalle="Equilibrio entre detectar y acertar" />
+        <Metrica etiqueta="AUC‑ROC" valor={dec(p.auc_roc)} detalle="Capacidad de separar en riesgo y sin riesgo" />
         <Metrica etiqueta="Detecta (recall)" valor={pct(p.recall)} detalle="De los estudiantes en riesgo, cuántos identifica" />
         <Metrica etiqueta="Acierta (precisión)" valor={pct(p.precision)} detalle="De los que marca en riesgo, cuántos lo estaban" />
       </FilaMetricas>
@@ -156,8 +221,16 @@ function Importancia({ ev }: { ev: EvaluacionModelo }) {
 
 const USO_UMBRAL: Record<string, string> = {
   "0.40": "Límite bajo / moderado (valor por defecto)",
+  "0.50": "Referencia (corte estándar)",
   "0.70": "Riesgo alto y alerta al tutor (valor por defecto)",
 };
+
+/** Umbrales comparados más el del propio modelo (si no está ya en la lista), de menor a mayor. */
+function filasUmbral(ev: EvaluacionModelo) {
+  const filas = [...ev.sensibilidad_umbral];
+  if (!filas.some((s) => s.umbral === ev.prueba.umbral)) filas.push(ev.prueba);
+  return filas.sort((a, b) => a.umbral - b.umbral);
+}
 
 function Sensibilidad({ ev, umbralModelo }: { ev: EvaluacionModelo; umbralModelo: number | null }) {
   return (
@@ -178,7 +251,7 @@ function Sensibilidad({ ev, umbralModelo }: { ev: EvaluacionModelo; umbralModelo
             </TableRow>
           </TableHead>
           <TableBody>
-            {ev.sensibilidad_umbral.map((s) => {
+            {filasUmbral(ev).map((s) => {
               const clave = s.umbral.toFixed(2);
               const uso = s.umbral === umbralModelo ? "Decisión del modelo" : USO_UMBRAL[clave] ?? "–";
               return (

@@ -15,7 +15,7 @@ const PANTALLAS: [string, string, Rol | undefined, () => Promise<unknown>][] = [
   ["Alertas", "/alertas", "tutor", () => screen.findAllByRole("button", { name: "Marcar leída" })],
   ["Umbrales de riesgo", "/configuracion", "analista", () => screen.findByRole("button", { name: "Guardar" })],
   ["Encuesta familiar", "/encuesta", "padre", () => screen.findByRole("button", { name: "Enviar encuesta" })],
-  ["Actas de tutoría", "/actas", "tutor", () => screen.findByRole("combobox", { name: "Estudiante" })],
+  ["Atención a Padres", "/actas", "tutor", () => screen.findByRole("combobox", { name: "Estudiante" })],
   ["Carga masiva", "/carga", "docente", () => screen.findByRole("button", { name: "Importar" })],
   ["Calcular riesgo", "/prediccion", "analista", () => screen.findByRole("combobox", { name: "Aula" })],
   ["Modelo predictivo", "/modelo", "director", () => screen.findByRole("region", { name: "Matriz de confusión" })],
