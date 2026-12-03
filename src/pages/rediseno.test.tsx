@@ -83,11 +83,13 @@ describe("Panorama rediseñado", () => {
   it("el menú lateral se contrae y conserva los nombres accesibles", async () => {
     const { usuario } = renderApp("/dashboard-director", "director");
     await panorama();
-    await usuario.click(screen.getByRole("button", { name: "Contraer menú" }));
-    const expandir = screen.getByRole("button", { name: "Expandir menú" });
+    // Consultas acotadas al menú: getByRole sobre todo el panorama (gráficos y tabla) tarda decenas de segundos en jsdom.
+    const menu = within(screen.getByRole("navigation", { name: "Menú principal" }));
+    await usuario.click(menu.getByRole("button", { name: "Contraer menú" }));
+    const expandir = menu.getByRole("button", { name: "Expandir menú" });
     expect(expandir).toHaveAttribute("aria-expanded", "false");
-    expect(screen.getByRole("link", { name: "Estudiantes" })).toBeInTheDocument();
+    expect(menu.getByRole("link", { name: "Estudiantes" })).toBeInTheDocument();
     await usuario.click(expandir);
-    expect(screen.getByRole("button", { name: "Contraer menú" })).toBeInTheDocument();
+    expect(menu.getByRole("button", { name: "Contraer menú" })).toBeInTheDocument();
   });
 });
